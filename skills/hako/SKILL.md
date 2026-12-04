@@ -7,6 +7,20 @@ description: "Merge translated .txt chapters into Hako batches and publish/updat
 
 Publish translated Vietnamese novels to `docln.sbs` (type "2" — AI dịch, group "1" — Hako Translation). All scripts live in `D:\novtales-node\scripts`; login credentials for the Docln account are in `scripts/auth-docln.json` (gitignored). Battle-tested on series `28062` (full 806→1065 update, 2026-12-04).
 
+## 0. Fast path: HTTP API (`scripts/docln-api.js`, zero-dep Node ≥18)
+
+Every Docln action is a plain HTTP form (session cookie + `X-XSRF-TOKEN`) — **no browser needed**. `node scripts/docln-api.js <cmd>`:
+
+- `login` — POST `/login` once; cookies cached in `scripts/auth-docln-session.json` (gitignored, auto re-login on 419/expiry)
+- `list <seriesId>` / `chapters <bookId>` — manage page + order page parsed
+- `create-series <config.json>` — same fields as §3; prints the new seriesId
+- `create-volume <seriesId> <title>` / `upload-cover <seriesId> <coverPath>` / `upload-batch <bookId> <file>`
+- `upload-range <seriesId> <hakoDir> <start> <end>` — volume-aligned batches, auto-creates missing `Tập N`, skips chapters already present, verifies each batch landed before the next
+- `update-chapter <chapterId> <single-chapter.txt>` — converts txt to the stored format `<p id="N">escaped text</p>` (one chapter per file)
+- `update-series <config.json>` (needs `seriesId` in config) / `reorder <seriesId>` / `delete-volume <bookId>` (POST `/action/book/destroy` + `delete_reason`)
+
+Verified live 2026-12-04 on series 28062 (create → upload → update → delete cycle + full-skip over 806-1065). Global throttle 1.2 s/request and 429 backoff (20 s → 40 s) built in; Docln rate-limits bursts hard, so keep the ≥3.8 s gap between batch uploads (`upload-range` handles it). The CloakBrowser flow below still works and documents the endpoint contracts.
+
 ## 1. Transport: CloakBrowser
 
 Every Docln script goes through `scripts/cloak-launcher.js`:
