@@ -19,14 +19,14 @@ Every Docln action is a plain HTTP form (session cookie + `X-XSRF-TOKEN`) — **
 - `update-chapter <chapterId> <single-chapter.txt>` — converts txt to the stored format `<p id="N">escaped text</p>`; **one chapter per file** (extra `*** Chương` headers in the file get swallowed into the body); title + content replaced, `complete` flag preserved, `reason` optional
 - `update-series <config.json>` (needs `seriesId` in config) / `reorder <seriesId>` / `delete-volume <bookId>` (POST `/action/book/destroy` + `delete_reason`)
 
-Verified live 2026-12-04 on series 28062, 12/12 commands (login, list, chapters, create-series fields, create-volume, upload-cover — cover re-encoded to webp by Docln, upload-batch, upload-range full-skip over 806-1065, update-chapter roundtrip, update-series no-op, reorder, delete-volume via `POST /action/book/destroy`). Global throttle 1.2 s/request and 429 backoff (20 s → 40 s) built in; Docln rate-limits bursts hard, so keep the ≥3.8 s gap between batch uploads (`upload-range` handles it). The CloakBrowser flow below still works and documents the endpoint contracts.
+Verified live 2026-12-04 on series 28062, 12/12 commands (login, list, chapters, create-series fields, create-volume, upload-cover — cover re-encoded to webp by Docln, upload-batch, upload-range full-skip over 806-1065, update-chapter roundtrip, update-series no-op, reorder, delete-volume via `POST /action/book/destroy`). Global throttle 1.2 s/request and 429 backoff (20 s → 40 s) built in; Docln rate-limits bursts hard, so keep the ≥3.8 s gap between batch uploads (`upload-range` handles it). The Chromix flow below is the legacy fallback and documents the endpoint contracts.
 
-## 1. Transport: CloakBrowser
+## 1. Transport: Chromix CDP (legacy fallback)
 
-Every Docln script goes through `scripts/cloak-launcher.js`:
-- `ensureCloakBrowser({headless:true})` — headless Chromium `F:\chromix\chrome.exe`, persistent profile `D:\browser_profile\cloak-146`, CDP port **9345** (env `CLOAK_CDP_PORT`).
+The browser flow (needed only when NOT using the §0 API) goes through `scripts/chromix-launcher.js`:
+- `ensureChromix({headless:true})` — Chromix `F:\chromix\chrome.exe`, persistent profile `D:\browser_profile\chromix-docln` (moved from the old `cloak-146` on 2026-12-04), CDP port **9345** (env `CHROMIX_CDP_PORT`).
 - `ensureManagePage(seriesId)` — opens/reuses `https://docln.sbs/action/series/<id>/manage`, auto-logs-in from `auth-docln.json` if redirected to `/login`.
-- Quick manual start: `node -e 'require("./scripts/cloak-launcher").ensureCloakBrowser({headless:true})'`.
+- Quick manual start: `node -e 'require("./scripts/chromix-launcher").ensureChromix({headless:true})'`.
 
 ## 2. Merge translated .txt → Hako batches
 
