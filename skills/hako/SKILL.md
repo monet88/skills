@@ -1,0 +1,54 @@
+---
+name: hako
+description: "Merge translated .txt chapters into Hako batches and publish/update novels on docln.sbs (create series, upload new chapters, reorder, verify)"
+---
+
+# Hako / Docln Publish Workflow
+
+Publish translated Vietnamese novels to `docln.sbs` (type "2" — AI dịch, group "1" — Hako Translation). All scripts live in `D:\novtales-node\scripts`; login credentials for the Docln account are in `scripts/auth-docln.json` (gitignored). Battle-tested on series `28062` (full 806→1065 update, 2026-12-04).
+
+## 1. Transport: CloakBrowser
+
+Every Docln script goes through `scripts/cloak-launcher.js`:
+- `ensureCloakBrowser({headless:true})` — headless Chromium `F:\chromix\chrome.exe`, persistent profile `D:\browser_profile\cloak-146`, CDP port **9345** (env `CLOAK_CDP_PORT`).
+- `ensureManagePage(seriesId)` — opens/reuses `https://docln.sbs/action/series/<id>/manage`, auto-logs-in from `auth-docln.json` if redirected to `/login`.
+- Quick manual start: `node -e 'require("./scripts/cloak-launcher").ensureCloakBrowser({headless:true})'`.
+
+## 2. Merge translated .txt → Hako batches
+
+Canonical tool: `node D:\Novel-Translate\epub-to-txt\merge-hako.js "<folder with chapter txts>"` → writes `hako/chuong_XXX-YYY.txt` (20 chapters/file) next to the sources.
+
+Format rules (Docln `batch-store` enforces them):
+- Each chapter starts with a line `*** Chương N: Title`, body directly below; max **20 chapters/file**, file ≤ **5 MB**, `.txt` only.
+- Sanitize scene breaks: a line of `***` inside the body becomes `---` — Docln splits false chapters on bare `***`.
+- Strip null bytes; UTF-8; dedupe chapters by number (newest mtime wins).
+
+**Updating an existing 100-chapter-volume series:** make batches **volume-aligned** (e.g. for 806–1065: 806-825 … 886-900 | 901-920 … 981-1000 | 1001-1020 … 1061-1065) so each file never straddles a volume boundary. Verify before upload: header count == range, no stray `***` lines left in bodies, headers match `Chương N` numbering 1:1.
+
+## 3. Upload a NEW novel (create series + everything)
+
+1. Write `D:\Novel-Translate\<slug>\docln-series.json`: `title` (VI), `altname`, `author`, `type:"2"`, `group_id:"1"`, `status:"1"`, `genres[]`, `summary`, `coverPath`, `chaptersPerVolume:100` (**number, not string**), `hakoDir`, `slug`.
+2. `node scripts/hako-create-series.js <config.json>` — creates the series, writes `seriesId` back into the config, uploads the cover, auto-builds volumes from `hakoDir`, uploads all batches, then reorders.
+3. If the series already exists, put its numeric `seriesId` in the config first — the script then goes straight to the manage page and skips creation (skip re-upload of complete volumes by listing only missing batch files).
+
+## 4. Upload chapter UPDATES to an existing series
+
+Preferred flow (verified 2026-12-04; use omp `browser` on `app:'http://127.0.0.1:9345'` or any CDP client):
+1. Open the manage page, expand the target volume (`#book-<id> h3`), click "Thêm nhiều chương" (`a[href*="batch-create"]`) — it opens the modal form `form[action$="/action/chapter/batch-store"]` with hidden `book_id` + file input `chapters_file`.
+2. Upload file, assert `book_id` matches and `files[0].size` ≤ 5 MB, submit, **wait for the POST `/action/chapter/batch-store` response: HTTP 200 + `{status:'success'}`**.
+3. Wait ~4 s, reload, and verify the volume's last chapter link (`a[href*="-chuong-<end>-"]`) is visible **before** uploading the next batch. Never resubmit a batch after a 200 success — chapters land via a server queue that can lag the DOM.
+4. Missing volumes: create from the manage page form `form[action$="/action/book/store"]` (`series_id` + `title` = `Tập N`, title is **required** — empty gives 422 `Cần phải nhập title`). A 200 with unparseable JSON can still have succeeded — re-check the DOM for `#book-* h3` before retrying, or you create duplicates.
+
+Legacy per-novel scripts (all have constants hardcoded at the top — edit before reuse): `hako-upload-series.js` (`NOVEL_CONFIGS`), `hako-batch-uploader.js` (`BOOK_ID`/`FILES_TO_UPLOAD`), `hako-check.js` and `reorder-all-volumes.js` (both pin series `28625`), `hako-upload-missing.js`, `hako-upload-all.js`, `prepare-hako-both.js`, `sanitize-hako.js`. They also auto-reorder chapter order after uploading.
+
+## 5. Reorder + verify
+
+- Reorder: `node scripts/reorder-all-volumes.js` (edit the pinned seriesId) — sorts chapters inside every volume by their `Chương N` number via `/action/book/<id>/order`.
+- Verify on the public page `https://docln.sbs/ai-dich/<id>-<slug>`: unique chapter numbers == expected count, strictly in order, no gaps; open the last chapter and confirm the body renders (non-zero length).
+
+## Cautions
+
+- Rate limits: Docln returns 429 "Too Many Attempts." — wait 20 s and retry; keep ≥3.8 s between batch uploads.
+- Never delete volumes/chapters on Docln to "fix" an upload; upload corrects forward only.
+- `docln-series.json` doubles as config for `novel.monet.uno` (`cf-upload.js`) — keep `slug` pinned there.
+- Chapters publish instantly (no moderation queue); double-check the target series ID before the first batch.
