@@ -1,6 +1,6 @@
 ---
 name: glossarion
-description: Agent-native command-line interface for Glossarion AI novel translation suite. Use when translating light novels or web novels (EPUB, TXT), extracting/cleaning/auditing glossaries, retranslating failed chapters, checking translation quality (QA scan), compiling EPUB/TXT outputs, or translating manga.
+description: Agent-native CLI for the Glossarion novel and manga translation suite. Use when translating light/web novels (EPUB, TXT), filling missing chapters, continuing from another group's Vietnamese translation, refining rough Vietnamese prose, extracting/cleaning/auditing glossaries, retranslating failed chapters, choosing QA scan modes, compiling EPUB/TXT outputs, or translating manga.
 ---
 
 # glossarion
@@ -38,7 +38,22 @@ glossarion --json config list-models
 
 - `glossarion --json glossary audit -i <glossary.csv> --fail-on-conflicts` — catch alias/romanization/truncation conflicts before translating.
 - `glossarion --json qa names -s <novel.epub> -t <translated_dir> --fail-on-issues` — fast check for missing glossary names, markdown leaks, and `<2KB` stub chapters.
-- `glossarion --json qa scan -s <novel.epub> -t <translated_dir> --mode quick` — default to `--mode quick`; never chain `--mode ai-hunter` right after `--mode strict` (CPU/thermal guardrail).
+- `glossarion --json qa scan -s <novel.epub> -t <translated_dir> --mode quick` — see QA Scan Mode Selection below.
+
+### QA Scan Mode Selection & Token Cost
+
+`--mode quick`, `--mode strict` (`aggressive`), and `--mode ai-hunter` are **0-token local CPU/RAM** checks: `--mode` only changes cross-chapter duplicate detection, while per-chapter quality checks run identically in every mode. Only `check_ai_truncation_detection` (configured in `config.json`, independent of `--mode`) calls an LLM API (~1 small request per chapter when enabled with a valid key pool).
+
+1. **`--mode quick` — Default after every translation**
+   - Catches all core per-chapter defects: word-count ratio mismatch, foreign-script residue, repetition, AI artifacts, broken HTML tags, missing ending punctuation, plus adjacent-chapter duplicates.
+2. **`--mode strict` (`aggressive`, uses `datasketch` MinHash LSH) — Run only when suspecting non-adjacent duplicate chapters**
+   - Crawl sources with messy/split-part chapter lists prone to re-posting old chapters at distant positions.
+   - Multi-batch or merged translation jobs, or manual `translation_progress.json` edits risking index shift (two different chapter numbers holding the same text).
+   - Multi-chapter batching where context bleed may have duplicated passages across 2–3 nearby chapters.
+3. **`--mode ai-hunter` — Rarely needed; run only on small scopes (`<= 100` chapters)**
+   - Use only when AI appears to have paraphrased/recycled the same scene across chapters with low literal overlap (`similarity: 0.30`) that `strict` missed. Never run on multi-hundred-chapter books and never chain immediately after `--mode strict` (CPU/thermal guardrail, `max_workers <= 4`).
+4. **`check_ai_truncation_detection` (low token cost, run once before publishing)**
+   - Enable when using models prone to early stopping or on long chapters (`> 3,000` words) that may lose 1–2 final paragraphs while still ending with valid punctuation and staying inside `0.7x–1.5x` word-count ratio. Set `"check_ai_truncation_detection": false` in `config.json` when strict 0-token scans are required.
 
 ## 4. Intended Write / Translation Paths
 
@@ -59,7 +74,13 @@ For concurrent runs alongside the GUI or another CLI job, pass `--instance 2` to
 - Do **not** pass `cli/commandcode/*` or `cli/ds/deepseek-flash`; prefer `cli/gemini-4-hydrogen` (or configured fallback `cli/claude-sonnet-5-5`).
 - Do **not** pass `--pixeldrain-key` on the CLI when `PIXELDRAIN_API_KEY` env var can be used.
 
-## 6. Three Canonical Examples
+## 6. Specialized Playbooks & Canonical Examples
+
+For multi-step recovery, continuation, or prose-editing workflows, read [`references/playbooks.md`](references/playbooks.md) before running commands:
+
+- **Playbook A — Missing Chapters (Gap-Fill):** Inventory gaps, verify boundary alignment against raw, translate only the missing `-r` ranges with the existing glossary, QA, merge, and rebuild EPUB.
+- **Playbook B — Continue From Existing Vietnamese Chapters (e.g., 250/1,000 VI):** Audit 1:1 alignment up to boundary `N`, canon-lock proper nouns from `1..N` VI before `glossary audit`, match style via `novel-prompt`, translate `(N+1)..M`, QA, and stitch.
+- **Playbook C — Refine Rough Vietnamese (MTL / Convert):** Prefer translating fresh from raw if available (using VI only for name canon); if VI-only, run `novel translate` with the VI->VI Editor prompt and audit `word_count_ratio` (`0.85–1.15`).
 
 ```bash
 # 1. Stepped 100-chapter pipeline (extract glossary -> clean -> translate -> compile EPUB + TXT)
