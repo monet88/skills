@@ -81,6 +81,10 @@ For multi-step recovery, continuation, or prose-editing workflows, read [`refere
 - **Playbook A — Missing Chapters (Gap-Fill):** Inventory gaps, verify boundary alignment against raw, translate only the missing `-r` ranges with the existing glossary, QA, merge, and rebuild EPUB.
 - **Playbook B — Continue From Existing Vietnamese Chapters (e.g., 250/1,000 VI):** Audit 1:1 alignment up to boundary `N`, canon-lock proper nouns from `1..N` VI before `glossary audit`, match style via `novel-prompt`, translate `(N+1)..M`, QA, and stitch.
 - **Playbook C — Refine Rough Vietnamese (MTL / Convert):** Prefer translating fresh from raw if available (using VI only for name canon); if VI-only, run `novel translate` with the VI->VI Editor prompt and audit `word_count_ratio` (`0.85–1.15`).
+- **Playbook D — Ongoing Update (`1..N` Done -> `(N+1)..M`):** Preserve `1..N` EPUB keys, extract/audit glossary for `(N+1)..M` only, translate `(N+1)..M`, QA, and rebuild EPUB.
+- **Playbook E — Blocked / Stub Chapter Recovery:** Inspect raw chapter, **ask the user which fallback model to use** before retrying `novel retranslate`, or translate directly into `response_chapter-<NNN>.html` if benign content is still refused.
+- **Playbook F — Post-Translation Drift & Pronoun Fix:** Audit glossary, use `qa names` to scope files, patch pure spelling drift directly (`0` tokens) or retranslate only affected `-r` chapters for pronoun/gender fixes.
+- **Playbook G — Mid-Book Source Language Switch (e.g., EN -> KR/CN):** Align `N` -> `N+1`, bridge new-language raw keys to established `1..N` Vietnamese names, refresh prompts via `novel-prompt`, translate, QA, and stitch.
 
 ```bash
 # 1. Stepped 100-chapter pipeline (extract glossary -> clean -> translate -> compile EPUB + TXT)

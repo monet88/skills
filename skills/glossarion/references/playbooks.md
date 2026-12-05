@@ -101,3 +101,88 @@ Do **not** post-edit broken Vietnamese prose: editing cannot recover mistranslat
    - Inspect `validation_results.csv` / `.json` specifically for `word_count_ratio` outside `0.85–1.15` (catches dropped paragraphs or hallucinated padding), retranslate flagged outliers with `novel retranslate`, then run `glossarion --json epub build -i <refined_dir>`.
 
 *Completion criterion:* All chapters pass `qa names`, all `word_count_ratio` outliers (`<0.85` or `>1.15`) are verified or retranslated, and the final EPUB builds cleanly.
+
+---
+
+## Playbook D — Ongoing Incremental Update (e.g., 1–1,000 Done -> New 1,001–1,050)
+
+Use when an existing Glossarion-translated novel receives new chapters and already has `translation_progress.json`, `<glossary.csv>`, and `*_relations_tracker.json`.
+
+1. **Rebuild raw EPUB preserving existing chapter keys:**
+   - Keep exact filenames and chapter ordering for `1..N` when rebuilding `<raw.epub>` so `translation_progress.json` does not shift or re-trigger `1..N`.
+2. **Extract and merge new-arc glossary terms (`(N+1)..M`):**
+   ```bash
+   glossarion --json glossary extract -i <raw.epub> -r "<N+1>-<M>" --prompt-file glossary_extract_prompt.md -m "cli/gemini-4-hydrogen" --clean --relations
+   ```
+   - Merge newly extracted entries into `<glossary.csv>` without overwriting existing `1..N` canon, then run `glossarion --json glossary audit -i <glossary.csv> --fail-on-conflicts`.
+3. **Translate only `(N+1)..M`:**
+   ```bash
+   glossarion --json novel translate -i <raw.epub> -g <glossary.csv> --prompt-file system_prompt.md -m "cli/gemini-4-hydrogen" -r "<N+1>-<M>" --temperature 0.2 --multipass partial.b2 --relations --fallback-keys
+   ```
+4. **QA and rebuild:**
+   - Run `glossarion --json qa names -s <raw.epub> -t <translated_dir> --fail-on-issues` and `glossarion --json qa scan -s <raw.epub> -t <translated_dir> --mode quick`.
+   - Run `glossarion --json epub build -i <translated_dir>` and confirm `glossarion --json novel status -i <slug>` shows `M/M` completed.
+
+*Completion criterion:* New chapters `(N+1)..M` pass `qa names` and `qa scan`, `1..N` remain untouched, and `novel status` reports `M/M` completed.
+
+---
+
+## Playbook E — Blocked / Safety-Filtered (`PROHIBITED_CONTENT`) or Stub `<2KB` Recovery
+
+Use when specific chapters fail safety filters or output `<2KB` stubs. **Do not hardcode any fallback model here; always ask the user which fallback model to use.**
+
+1. **Identify blocked or stub chapters:**
+   - Run `glossarion --json qa names -s <raw.epub> -t <translated_dir> --fail-on-issues` and `glossarion --json novel status -i <slug>` to get the exact `<blocked-spec>` (e.g., `56,57`).
+2. **Inspect raw source text:**
+   - Read the raw chapter text to confirm whether it is a benign false positive (e.g., combat/action scene) vs genuinely sensitive content.
+3. **Ask the user for the fallback model, then retry:**
+   - Optionally run `glossarion --json config list-models` to show configured models, and ask the user which fallback model to use.
+   - Run single-chapter retranslation with the user's chosen model:
+     ```bash
+     glossarion --json novel retranslate -i <raw.epub> -g <glossary.csv> -m "<user-chosen-fallback-model>" -r "<blocked-spec>" --parallel-chapters 1 --context-mode off --all-selected --no-compile-epub
+     ```
+4. **Direct recovery if the fallback model also refuses a benign chapter:**
+   - Translate the chapter directly into `response_chapter-<NNN>.html` preserving 1-to-1 `<p>` HTML structure and glossary canon, and update that chapter's entry in `translation_progress.json` (`status: "completed"`, `qa_issues: false`).
+   - Verify with `glossarion --json qa names -s <raw.epub> -t <translated_dir> --fail-on-issues` and rebuild with `glossarion --json epub build -i <translated_dir>`.
+
+*Completion criterion:* Every previously blocked/stub chapter has complete translated HTML (`>=2KB`), `translation_progress.json` marks it `completed`, and `qa names` passes.
+
+---
+
+## Playbook F — Post-Translation Term / Name Drift & Pronoun Fix
+
+Use when a completed translation has inconsistent proper nouns or wrong character `xưng hô` / gender.
+
+1. **Fix canon and audit glossary:**
+   - Update `<glossary.csv>` with the canonical `translated_name` (and gender/role if needed), then pass `glossarion --json glossary audit -i <glossary.csv> --fail-on-conflicts`.
+2. **Locate affected chapters:**
+   - Run `glossarion --json qa names -s <raw.epub> -t <translated_dir>` to list the exact affected `response_chapter-*.html` files (`<affected-spec>`).
+3. **Apply the narrowest fix:**
+   - **Pure proper-noun / term spelling drift (no grammar or pronoun change):** apply exact targeted replacement across the flagged HTML files (`0` API tokens), re-run `qa names --fail-on-issues`, and rebuild with `glossarion --json epub build -i <translated_dir>`.
+   - **Wrong gender, hierarchy, or `xưng hô` across scenes:** update `*_relations_tracker.json` and `<glossary.csv>`, preview with `--dry-run`, then retranslate only the affected chapters:
+     ```bash
+     glossarion --json novel retranslate -i <raw.epub> -g <glossary.csv> -r "<affected-spec>" --parallel-chapters 1 --all-selected --compile-epub
+     ```
+
+*Completion criterion:* `qa names --fail-on-issues` passes with 0 drift and the rebuilt EPUB reflects the corrected terms/pronouns.
+
+---
+
+## Playbook G — Mid-Book Raw Source Language Switch (e.g., EN 1–400 -> KR/CN 401–800)
+
+Use when switching raw source languages mid-series (e.g., continuing from an abandoned English translation into Korean/Chinese raw).
+
+1. **Verify exact 1:1 boundary (`N` -> `N+1`):**
+   - Compare chapter titles and opening/closing paragraphs around boundary `N` between the old and new raw sources to prevent off-by-one chapter shifts.
+2. **Build a bridge glossary:**
+   - Extract terms from the new raw language:
+     ```bash
+     glossarion --json glossary extract -i <new_raw.epub> -r "<N+1>-<M>" --prompt-file glossary_extract_prompt.md -m "cli/gemini-4-hydrogen" --clean --relations
+     ```
+   - Map every recurring entity's new-language raw key (Hangul/Hanzi) to the **exact Vietnamese `translated_name`** established in `1..N`, then pass `glossarion --json glossary audit -i <bridge_glossary.csv> --fail-on-conflicts`.
+3. **Generate language-matched prompts (`novel-prompt`):**
+   - Create and validate a new `system_prompt.md` + `glossary_extract_prompt.md` tailored to the new raw language while keeping the same Vietnamese naming mode and narrative voice.
+4. **Translate, QA, and stitch:**
+   - Translate `(N+1)..M` with the bridge glossary (`novel translate` or `novel chunk`), run `qa names --fail-on-issues` + `qa scan --mode quick`, stitch `1..N` + `(N+1)..M`, and run `glossarion --json epub build`.
+
+*Completion criterion:* All entities carried over from `1..N` keep identical Vietnamese names in `(N+1)..M`, `qa names` + `qa scan` pass, and the stitched `1..M` EPUB compiles cleanly.
