@@ -47,7 +47,7 @@ Clone this repository and copy the desired skill folder from `skills/<skill-name
 | :--- | :--- |
 | [`agent-browser-skill-forge`](skills/agent-browser-skill-forge) | Forges reusable skill packages and direct API clients from website exploration via `agent-browser`. |
 | [`ask-impeccable`](skills/ask-impeccable) | Coordinator for Impeccable UI/UX workflows executed inside coding workers. |
-| [`book-translator-vi`](skills/book-translator-vi) | Vietnamese fork of fredchu/book-translator: literary EPUB → bilingual EPUB with glossary lock, style anchor, carryover, and 5 fail-closed audit gates. |
+| [`book-translator`](skills/book-translator) | Multi-language fork of fredchu/book-translator (default target: Vietnamese): literary EPUB → bilingual EPUB with glossary lock, style anchor, carryover, and 5 fail-closed audit gates. |
 | [`glossarion`](skills/glossarion) | Agent-native CLI for the Glossarion novel & manga translation suite (`doctor`, `novel`, `glossary`, `qa`, `epub`, `manga`, `config`, `drive`, `share`). |
 | [`image-prompt-guide`](skills/image-prompt-guide) | Design, rewrite, critique, and optimize prompts for image generation and editing models, including reverse-engineering a prompt from a reference image. |
 | [`kvpn`](skills/kvpn) | Operate the Kaspersky VPN Unlimited user-space rotating proxy (`kvpn`), WireGuard locations, split-tunnel exclusions, and Windows System Proxy. |

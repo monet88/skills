@@ -14,10 +14,11 @@ try:  # pragma: no cover - import mode depends on caller
     from .content_blocks import walk_text_nodes
     from .epub_reader import EPUBReader
     from .paragraph_classification import (
-        VIET_RE,
+        DEFAULT_TARGET_LANG,
         LEGACY_ENGLISH_MIN_LENGTH,
         is_english_content,
         reasoned_source_only_entries,
+        target_script_re,
         untranslated_reason,
     )
 except ImportError:  # pragma: no cover
@@ -25,10 +26,11 @@ except ImportError:  # pragma: no cover
     from content_blocks import walk_text_nodes
     from epub_reader import EPUBReader
     from paragraph_classification import (  # type: ignore
-        VIET_RE,
+        DEFAULT_TARGET_LANG,
         LEGACY_ENGLISH_MIN_LENGTH,
         is_english_content,
         reasoned_source_only_entries,
+        target_script_re,
         untranslated_reason,
     )
 
@@ -38,6 +40,7 @@ def _audit_with_warnings(
     output: Path | str | None = None,
     *,
     epub_path: str | None = None,
+    target_lang: str = DEFAULT_TARGET_LANG,
 ) -> tuple[bool, list[str]]:
     if epub_path is not None:
         source = epub_path
@@ -45,6 +48,7 @@ def _audit_with_warnings(
     if output is None:
         raise TypeError("audit() missing required output path")
     del source
+    script_re = target_script_re(target_lang)
     failures: list[str] = []
     warnings: list[str] = []
     with EPUBReader(output) as reader:
@@ -57,9 +61,9 @@ def _audit_with_warnings(
             if soup.find("div", class_="aup-refused-note"):
                 # AUP-refused chapter — source is intentionally preserved; skip
                 continue
-            for node in _source_nodes_requiring_coverage(soup):
+            for node in _source_nodes_requiring_coverage(soup, script_re):
                 sibling = _next_tag(node)
-                if sibling is not None and VIET_RE.search(sibling.get_text(" ", strip=True)):
+                if sibling is not None and script_re.search(sibling.get_text(" ", strip=True)):
                     continue
                 text = _clean(node.get_text(" ", strip=True))
                 if text in exceptions:
@@ -70,7 +74,7 @@ def _audit_with_warnings(
                 reason = untranslated_reason(path, node, text)
                 if not is_english_content(text) and reason is not None:
                     continue
-                message = f"{path}: missing adjacent vi after: {text[:120]}"
+                message = f"{path}: missing adjacent {target_lang} translation after: {text[:120]}"
                 # Short English that the old universe (>=50 chars) never looked
                 # at: "—Reid", "Begin Reading", "A Note on the Text". These are
                 # genuinely untranslated, so they must not vanish — but turning
@@ -98,8 +102,8 @@ def _source_only_exceptions(reader: EPUBReader) -> set[str]:
     return set()
 
 
-def run(source: Path, output: Path) -> AuditResult:
-    passed, failures, warnings = _audit_with_warnings(source, output)
+def run(source: Path, output: Path, target_lang: str = DEFAULT_TARGET_LANG) -> AuditResult:
+    passed, failures, warnings = _audit_with_warnings(source, output, target_lang=target_lang)
     if failures:
         status = "fail"
     elif warnings:
@@ -115,29 +119,31 @@ def run(source: Path, output: Path) -> AuditResult:
     )
 
 
-def _source_nodes_requiring_coverage(soup: BeautifulSoup) -> list:
-    """Nodes that must have a Chinese translation somewhere adjacent.
+def _source_nodes_requiring_coverage(
+    soup: BeautifulSoup,
+    script_re=re.compile(target_script_re(DEFAULT_TARGET_LANG).pattern),
+) -> list:
+    """Nodes that must have a translation somewhere adjacent.
 
-    A node that ALREADY contains Han characters is excluded: the bilingual ToC
-    renders its two languages inside one node ("Title Page ｜ 書名頁", built by
-    `nav_builder`), so demanding a separate zh sibling for it is asking a node
-    that is already bilingual to be translated again. The old universe excluded
-    these implicitly by only admitting Han-free text; widening it to "marked
-    src and has latin" let them in and turned Superagency's contents page into
-    6 failures and The Meaning of Your Life's into 3 — all of them reading
-    "missing adjacent zh after: Notes ｜ 註釋".
+    A node that ALREADY contains target-language script is excluded: the
+    bilingual ToC renders its two languages inside one node ("Title Page ｜
+    Trang tựa", built by `nav_builder`), so demanding a separate sibling for it
+    is asking a node that is already bilingual to be translated again.
+    (Upstream history, zh-TW edition: widening the universe to "marked src and
+    has latin" turned Superagency's contents page into 6 failures — all of
+    them reading "missing adjacent zh after: Notes ｜ 註釋".)
     """
     nodes = []
     for node in walk_text_nodes(soup):
         text = _clean(node.get_text(" ", strip=True))
-        if VIET_RE.search(text):
+        if script_re.search(text):
             continue
         marked_source = "src" in set(node.get("class", []))
         has_latin = bool(re.search(r"[A-Za-z]", text))
         if (
             ((marked_source and has_latin) or is_english_content(text))
             and not _is_target(node)
-            and not _covered_by_ancestor(node)
+            and not _covered_by_ancestor(node, script_re)
         ):
             nodes.append(node)
     return nodes
@@ -148,7 +154,9 @@ def _is_target(node) -> bool:
     return bool(classes & {"tgt", "tgt-zh"})
 
 
-def _covered_by_ancestor(node) -> bool:
+def _covered_by_ancestor(
+    node, script_re=re.compile(target_script_re(DEFAULT_TARGET_LANG).pattern)
+) -> bool:
     for ancestor in node.parents:
         if not getattr(ancestor, "name", None):
             continue
@@ -156,7 +164,7 @@ def _covered_by_ancestor(node) -> bool:
         if "src" not in classes:
             continue
         sibling = _next_tag(ancestor)
-        if sibling is not None and VIET_RE.search(sibling.get_text(" ", strip=True)):
+        if sibling is not None and script_re.search(sibling.get_text(" ", strip=True)):
             return True
     return False
 
@@ -182,18 +190,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--target-lang", default=DEFAULT_TARGET_LANG,
+                        help="target language code (default: vi)")
     args = parser.parse_args(argv)
     for path in (args.source, args.output):
         if not path.is_file():
             print(f"not a file: {path}", file=sys.stderr)
             return 2
-    passed, failures = audit(args.source, args.output)
+    passed, failures = audit(args.source, args.output, target_lang=args.target_lang)
     print(f"bilingual_coverage_audit: {'PASS' if passed else 'FAIL'}")
     if failures:
         for failure in failures:
             print(f"  - {failure}")
     else:
-        print("all English content paragraphs have adjacent Han translations")
+        print("all source content paragraphs have adjacent target-language translations")
     return 0 if passed else 1
 
 

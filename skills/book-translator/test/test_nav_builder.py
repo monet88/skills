@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from nav_builder import (  # type: ignore  # noqa: E402
     build_nav_xhtml,
-    missing_nav_zh_warnings,
+    missing_nav_translation_warnings,
     nav_path,
     patch_toc_ncx,
     source_ncx_path,
@@ -188,8 +188,8 @@ def test_nav_path_and_source_ncx_path_read_source_archive(tmp_path: Path):
     assert source_ncx_path(epub) == "OPS/toc.ncx"
 
 
-def test_missing_nav_zh_warnings_reports_english_only_labels():
-    warnings = missing_nav_zh_warnings([{
+def test_missing_nav_translation_warnings_reports_english_only_labels():
+    warnings = missing_nav_translation_warnings([{
         "id": "item_001", "original_idref": "c1", "first_heading": "Chapter 99",
         "output_strategy": "translate",
     }])

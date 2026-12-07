@@ -68,9 +68,10 @@ Requirements:
      glossary's exact target form.
   4. Separate marker blocks with one blank line. Inside a single marker block,
      do not insert blank lines.
-Vietnamese rule: write natural Vietnamese prose in standard Latin script with
-proper diacritics (no ASCII-only "chat spelling", no missing diacritics). Keep
-source proper nouns romanized unless the glossary gives a Vietnamese form.
+Language rule: if the target is Vietnamese (vi), write natural Vietnamese
+prose in standard Latin script with full diacritics (no ASCII-only "chat
+spelling"); keep source proper nouns romanized unless the glossary gives a
+Vietnamese form.
 
 REGISTER-SPECIFIC RULES (matched to glossary.style_anchor.register):
 {register_specific_rules}
@@ -82,16 +83,16 @@ REGISTER-SPECIFIC RULES (matched to glossary.style_anchor.register):
 """
 
 DEFAULT_CUSTOM_INSTRUCTIONS = (
-    "Write natural, flowing Vietnamese. Avoid translationese (câu dịch cứng). "
-    "Prefer short, natural sentences over heavy literary clichés. Use "
-    "Vietnamese diacritics correctly throughout."
+    "Write natural, flowing prose in the target language. Avoid translationese. "
+    "Prefer short, natural sentences over heavy literary clichés. "
+    "If the target is Vietnamese (vi), use full diacritics correctly throughout."
 )
 
 GENERIC_SUBAGENT_RULES = [
     "Plain target-language prose. Match the glossary's prefer/avoid lists in style_anchor.",
     "Glossary names are mandatory — use them verbatim throughout.",
     "Preserve paragraph boundaries and source paragraph count.",
-    "Avoid translationese (câu dịch cứng). Default to short, natural sentences over literary clichés.",
+    "Avoid translationese. Default to short, natural sentences over literary clichés.",
 ]
 
 _LEAK_PREFIX_PATTERNS = [

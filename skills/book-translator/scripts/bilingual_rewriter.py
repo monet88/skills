@@ -13,7 +13,7 @@ except ImportError:  # pragma: no cover
 
 # Generic structural labels only. Per-book paragraph overrides belong in
 # <book_dir>/translations_extra.json.
-STRUCTURAL_LABELS_ZH_TW = {
+STRUCTURAL_LABELS = {
     "Contents": "Mục lục",
     "Introduction": "Giới thiệu",
     "PART I": "Phần I",
@@ -30,7 +30,7 @@ STRUCTURAL_LABELS_ZH_TW = {
 }
 
 # Generic structural contents labels only.
-CONTENTS_LINK_LABELS_ZH_TW = {
+CONTENTS_LINK_LABELS = {
     "Contents": "Mục lục",
     "Cover": "Bìa",
     "Title Page": "Trang tựa",
@@ -179,7 +179,7 @@ def _bilingualize_contents_links(soup: BeautifulSoup) -> None:
         text = _clean_text(link.get_text(" ", strip=True))
         if "｜" in text:
             continue
-        zh = CONTENTS_LINK_LABELS_ZH_TW.get(text)
+        zh = CONTENTS_LINK_LABELS.get(text)
         if zh:
             link.string = f"{text} ｜ {zh}"
 
@@ -233,7 +233,7 @@ def _exact_translation_for_text(text: str, entry: dict) -> str:
     exact = extra.get(text)
     if exact:
         return str(exact)
-    exact = STRUCTURAL_LABELS_ZH_TW.get(text)
+    exact = STRUCTURAL_LABELS.get(text)
     if exact:
         return exact
     return ""
@@ -272,15 +272,15 @@ def _heading_zh_label(first: str, entry: dict) -> str:
     override = _translations_extra_nav_overrides(entry).get(str(entry.get("original_idref") or ""))
     if override:
         return str(override)
-    exact = STRUCTURAL_LABELS_ZH_TW.get(first)
+    exact = STRUCTURAL_LABELS.get(first)
     if exact:
         return exact
-    contents = CONTENTS_LINK_LABELS_ZH_TW.get(first)
+    contents = CONTENTS_LINK_LABELS.get(first)
     if contents:
         return contents
     contents_style = _clean_text(first.replace("\n", " "))
     if contents_style != first:
-        exact = STRUCTURAL_LABELS_ZH_TW.get(contents_style) or CONTENTS_LINK_LABELS_ZH_TW.get(contents_style)
+        exact = STRUCTURAL_LABELS.get(contents_style) or CONTENTS_LINK_LABELS.get(contents_style)
         if exact:
             return exact
     return _exact_translation_for_text(contents_style, entry) or _fallback_translation(first, entry)

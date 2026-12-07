@@ -25,8 +25,8 @@ TRANSLATIONS_EXTRA_FILENAME = translations_extra_module.TRANSLATIONS_EXTRA_FILEN
 IMAGE_MEDIA_TYPES, FONT_MEDIA_TYPES, XHTML_MEDIA_TYPE = (
     opf_builder.IMAGE_MEDIA_TYPES, opf_builder.FONT_MEDIA_TYPES, opf_builder.XHTML_MEDIA_TYPE
 )
-STRUCTURAL_LABELS_ZH_TW, CONTENTS_LINK_LABELS_ZH_TW = (
-    bilingual_rewriter.STRUCTURAL_LABELS_ZH_TW, bilingual_rewriter.CONTENTS_LINK_LABELS_ZH_TW
+STRUCTURAL_LABELS, CONTENTS_LINK_LABELS = (
+    bilingual_rewriter.STRUCTURAL_LABELS, bilingual_rewriter.CONTENTS_LINK_LABELS
 )
 _insert_bilingual = bilingual_rewriter.insert_bilingual
 for _name in (
@@ -38,11 +38,11 @@ for _name in (
     globals()[_name] = getattr(bilingual_rewriter, _name)
 _nav_path = nav_builder.nav_path
 _build_nav_xhtml = nav_builder.build_nav_xhtml
-_missing_nav_zh_warnings = nav_builder.missing_nav_zh_warnings
+_missing_nav_translation_warnings = nav_builder.missing_nav_translation_warnings
 _source_ncx_path = nav_builder.source_ncx_path
 _patch_toc_ncx = nav_builder.patch_toc_ncx
 for _name in (
-    "_render_nav_item", "_nav_display_label", "_nav_zh_label",
+    "_render_nav_item", "_nav_display_label", "_nav_label",
     "_translations_extra_nav_overrides", "_nav_entry_by_filename", "_nav_label", "_contents_style",
 ):
     globals()[_name] = getattr(nav_builder, _name)
@@ -57,7 +57,7 @@ def assemble(book_dir: Path, out_path: Path, strict_nav: bool = True) -> Path:
 
     strict_nav: when True (default), every spine item must resolve to a Chinese
     nav label via translations_extra.json nav_overrides, glossary
-    chapter_titles_zh, or STRUCTURAL_LABELS_ZH_TW; missing labels raise
+    chapter_titles_zh, or STRUCTURAL_LABELS; missing labels raise
     ValueError. Set False only for low-level fixtures that do not exercise
     the bilingual ToC contract.
     """
@@ -104,16 +104,16 @@ def assemble(book_dir: Path, out_path: Path, strict_nav: bool = True) -> Path:
     item_nav_path = nav_builder.nav_path(manifest, opf_path)
     if item_nav_path:
         replacements[item_nav_path] = nav_builder.build_nav_xhtml(manifest, spine_entries, item_nav_path, opf_dir).encode("utf-8")
-        nav_zh_problems = nav_builder.missing_nav_zh_warnings(spine_entries)
-        if nav_zh_problems:
+        nav_problems = nav_builder.missing_nav_translation_warnings(spine_entries)
+        if nav_problems:
             if strict_nav:
                 raise ValueError(
                     "Assembly aborted: nav labels missing Vietnamese translation. Every spine "
                     f"item must have a Vietnamese label in {TRANSLATIONS_EXTRA_FILENAME} "
                     "labels). Fix the entries below and re-run:\n"
-                    + "\n".join(f"- {p}" for p in nav_zh_problems)
+                    + "\n".join(f"- {p}" for p in nav_problems)
                 )
-            warnings.extend(nav_zh_problems)
+            warnings.extend(nav_problems)
     if source_epub.is_file():
         ncx_path = nav_builder.source_ncx_path(source_epub)
         if ncx_path:

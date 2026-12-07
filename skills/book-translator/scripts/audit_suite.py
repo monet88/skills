@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 try:  # pragma: no cover - import mode depends on caller
     from .audit_result import AuditResult
+    from .paragraph_classification import DEFAULT_TARGET_LANG
     from . import bilingual_coverage_audit
     from . import href_resolve_audit
     from . import structural_audit
     from . import translation_quality_audit
 except ImportError:  # pragma: no cover
     from audit_result import AuditResult  # type: ignore
+    from paragraph_classification import DEFAULT_TARGET_LANG  # type: ignore
     import bilingual_coverage_audit  # type: ignore
     import href_resolve_audit  # type: ignore
     import structural_audit  # type: ignore
@@ -22,13 +25,26 @@ except ImportError:  # pragma: no cover
 
 def run_all(source: Path, output: Path, book_dir: Path) -> list[AuditResult]:
     """Run all audits in canonical order."""
+    target_lang = _target_lang_from_book_dir(book_dir)
 
     return [
         structural_audit.run(source, output, book_dir),
-        bilingual_coverage_audit.run(source, output),
-        translation_quality_audit.run(output, book_dir=book_dir),
+        bilingual_coverage_audit.run(source, output, target_lang=target_lang),
+        translation_quality_audit.run(output, book_dir=book_dir, target_lang=target_lang),
         href_resolve_audit.run(output),
     ]
+
+
+def _target_lang_from_book_dir(book_dir: Path) -> str:
+    state_path = book_dir / "state.json"
+    if not state_path.is_file():
+        return DEFAULT_TARGET_LANG
+    try:
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return DEFAULT_TARGET_LANG
+    value = str(state.get("target_lang") or "").strip()
+    return value or DEFAULT_TARGET_LANG
 
 
 def all_passed(results: list[AuditResult]) -> bool:

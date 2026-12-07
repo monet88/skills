@@ -21,6 +21,23 @@ def test_translation_quality_audit_passes_good_pair(tmp_path: Path):
     assert failures == []
 
 
+
+def test_zh_target_is_allowed_to_contain_han(tmp_path: Path):
+    """Non-vi targets: the Han-leak gate must not fire for Chinese output."""
+    epub = _write_epub(
+        tmp_path,
+        '<p class="src">This is a deliberately long English source paragraph for the audit.</p>'
+        '<p class="tgt tgt-zh">這是一段足夠長的繁體中文譯文，用來通過品質稽核。</p>',
+    )
+    passed, failures = translation_quality_audit.audit(epub, target_lang="zh")
+    assert passed
+    assert failures == []
+    # Same EPUB against the default Vietnamese target must fail the leak gate.
+    passed, failures = translation_quality_audit.audit(epub)
+    assert not passed
+    assert any("untranslated source-script" in failure for failure in failures)
+
+
 def test_translation_quality_audit_uses_configurable_min_length_ratio(tmp_path: Path):
     epub = _write_epub(
         tmp_path,

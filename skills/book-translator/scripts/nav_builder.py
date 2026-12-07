@@ -13,8 +13,8 @@ from bs4 import BeautifulSoup
 
 try:  # pragma: no cover - import style depends on caller
     from .bilingual_rewriter import (
-        CONTENTS_LINK_LABELS_ZH_TW,
-        STRUCTURAL_LABELS_ZH_TW,
+        CONTENTS_LINK_LABELS,
+        STRUCTURAL_LABELS,
         _exact_translation_for_text,
         _fallback_translation,
     )
@@ -22,8 +22,8 @@ try:  # pragma: no cover - import style depends on caller
     from .manifest import entry_original_path
 except ImportError:  # pragma: no cover
     from bilingual_rewriter import (  # type: ignore
-        CONTENTS_LINK_LABELS_ZH_TW,
-        STRUCTURAL_LABELS_ZH_TW,
+        CONTENTS_LINK_LABELS,
+        STRUCTURAL_LABELS,
         _exact_translation_for_text,
         _fallback_translation,
     )
@@ -92,7 +92,7 @@ def build_nav_xhtml(manifest: dict, entries: list[dict], nav_path: str, opf_dir:
 """
 
 
-def missing_nav_zh_warnings(entries: list[dict]) -> list[str]:
+def missing_nav_translation_warnings(entries: list[dict]) -> list[str]:
     missing: list[dict] = []
     for entry in entries:
         if entry.get("output_strategy") in {"drop_explicit", "nav_generated"} or entry.get("role") == "nav":
@@ -177,15 +177,15 @@ def _render_nav_item(entry: dict, children: list[dict], nav_path: str, opf_dir: 
         </li>"""
 
 
-def _nav_display_label(entry: dict, missing_zh_collector: list[dict] | None = None) -> str:
+def _nav_display_label(entry: dict, missing_label_collector: list[dict] | None = None) -> str:
     first = _clean_text(str(entry.get("first_heading") or entry.get("id") or ""))
     if not first:
         first = "Untitled"
     zh = _nav_zh_label(first, entry)
     if zh and zh != first:
         return f"{first} ｜ {zh}"
-    if missing_zh_collector is not None and entry.get("output_strategy") in {"translate", "source_only", "nav"}:
-        missing_zh_collector.append(entry)
+    if missing_label_collector is not None and entry.get("output_strategy") in {"translate", "source_only", "nav"}:
+        missing_label_collector.append(entry)
     return first
 
 
@@ -199,7 +199,7 @@ _FOOTNOTE_HEADING_RE = re.compile(r"^Footnote\s+(\d+)$")
 # "Praise for <Title>" and then quote a blurb, giving a first_heading dozens of
 # words long that no exact-match table can catch. Label only — output_strategy is
 # untouched, so these pages keep being translated.
-_PREFIX_LABELS_ZH_TW = (
+_PREFIX_LABELS = (
     ("praise for ", "Lời ca ngợi"),
     ("advance praise for ", "Lời ca ngợi đầu sách"),
     ("also by ", "Tác phẩm khác của tác giả"),
@@ -214,18 +214,18 @@ def _nav_zh_label(first: str, entry: dict) -> str:
     if footnote:
         return f"Chú thích {int(footnote.group(1))}"
     lowered = first.strip().lower()
-    for prefix, label in _PREFIX_LABELS_ZH_TW:
+    for prefix, label in _PREFIX_LABELS:
         if lowered.startswith(prefix):
             return label
-    exact = STRUCTURAL_LABELS_ZH_TW.get(first)
+    exact = STRUCTURAL_LABELS.get(first)
     if exact:
         return exact
-    contents = CONTENTS_LINK_LABELS_ZH_TW.get(first)
+    contents = CONTENTS_LINK_LABELS.get(first)
     if contents:
         return contents
     contents_style = _contents_style(first)
     if contents_style != first:
-        exact = STRUCTURAL_LABELS_ZH_TW.get(contents_style) or CONTENTS_LINK_LABELS_ZH_TW.get(contents_style)
+        exact = STRUCTURAL_LABELS.get(contents_style) or CONTENTS_LINK_LABELS.get(contents_style)
         if exact:
             return exact
     return _exact_translation_for_text(contents_style, entry) or _fallback_translation(first, entry)

@@ -18,6 +18,27 @@ _BARE_NUMBER_RE = re.compile(r"(?:[0-9]{1,4}|[IVXLCDM]{1,8})")
 _URL_OR_EMAIL_RE = re.compile(r"(?:https?://|www\.|\S+@\S+)", re.IGNORECASE)
 
 
+# Default target of this fork. The audits accept any target language; `vi` is
+# what the Vietnamese-specific script detection and leak gates are calibrated
+# for, and every other Latin-script target inherits them unchanged.
+DEFAULT_TARGET_LANG = "vi"
+
+
+def target_script_re(target_lang: str) -> re.Pattern:
+    """Characters a correct translation in `target_lang` must contain.
+
+    Vietnamese (and any Latin-script target) is detected via Vietnamese
+    diacritics; Chinese targets are detected via Han characters. Used both for
+    "this node already carries its translation" checks and, inverted, for the
+    source-leak gate.
+    """
+    return HAN_RE if str(target_lang).lower().startswith("zh") else VIET_RE
+
+
+def leak_re(target_lang: str) -> re.Pattern:
+    """Characters a target must NEVER contain (returns empty-ish regex for zh)."""
+    return re.compile(r"\b\B") if str(target_lang).lower().startswith("zh") else HAN_RE
+
 # The length the coverage universe has always used. `bilingual_coverage_audit`
 # reads it from here so the "what counts as English content" threshold and the
 # "what is newly in scope, therefore amber" threshold cannot drift apart.

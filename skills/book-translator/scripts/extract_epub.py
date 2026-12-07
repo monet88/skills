@@ -144,7 +144,7 @@ def extract(
             properties=str(opf_item.get("properties") or ""),
         )
         # Order matters. A real heading tag wins, then the canonical structural
-        # label (Contents / Notes / …) because STRUCTURAL_LABELS_ZH_TW is keyed on
+        # label (Contents / Notes / …) because STRUCTURAL_LABELS is keyed on
         # those exact strings — letting the styled title through first turned
         # "Contents" into "CONTENTS" and "Notes" into "NOTES: INTRODUCTION",
         # breaking the zh lookup for pages that used to work.
@@ -481,7 +481,7 @@ def styled_paragraph_title(soup: BeautifulSoup) -> str | None:
     43 body-prose openings are long and mixed-case, and the 12 short mixed-case
     leading blocks are epigraphs and dedications ("My heart is not a home for
     cowards.") that must NOT become chapter titles. Structural pages that lose out
-    (Copyright, Praise for …) are already covered by STRUCTURAL_LABELS_ZH_TW.
+    (Copyright, Praise for …) are already covered by STRUCTURAL_LABELS.
 
     Two leading blocks are joined so a number line and its title read as one label:
     CHAPTER 1 + HUMANITY HAS ENTERED THE CHAT -> "CHAPTER 1: HUMANITY HAS ENTERED

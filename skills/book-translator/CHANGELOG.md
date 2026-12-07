@@ -1,4 +1,4 @@
-## 2.0.0 — Vietnamese fork (2026-12-07)
+## 2.0.0 — Vietnamese-default multi-language fork (2026-12-07)
 
 - Forked at upstream 1.3.0. Target language default `zh-tw` → `vi`; `source_lang` is now
   a parameter of `build_subagent_prompt` (auto-detect upstream).

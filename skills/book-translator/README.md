@@ -1,11 +1,12 @@
-# book-translator-vi
+# book-translator
 
-Vietnamese fork of [`fredchu/book-translator`](https://github.com/fredchu/book-translator).
+Fork of [`fredchu/book-translator`](https://github.com/fredchu/book-translator), retargeted for Vietnamese by default but accepting any target language.
 Turns literary EPUBs into **full-fidelity bilingual EPUBs**: original presentation preserved
-verbatim (CSS, fonts, images, file paths, class names, internal hrefs), **Vietnamese**
-translation paragraphs interleaved after every source content paragraph. Default target
-language is `vi` (was zh-TW upstream); prompts, glossary extraction, audit gates, and
-structural labels are ported to Vietnamese. The upstream author's personal infrastructure
+verbatim (CSS, fonts, images, file paths, class names, internal hrefs), target-language
+paragraphs interleaved after every source content paragraph. Default target language is
+`vi` (was zh-TW upstream); prompts, glossary extraction, audit gates, and structural
+labels are retuned for Vietnamese, and any other target language works — Chinese
+targets relax the Han-leak audit gate automatically. The upstream author's personal infrastructure
 (`agent-orch` quota gate, omlx/Ollama/cloud-vLLM engine defaults) is documented as
 removed — the Anthropic subagent path is the supported engine.
 

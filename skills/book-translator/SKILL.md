@@ -1,10 +1,11 @@
 ---
-name: book-translator-vi
+name: book-translator
 version: 2.0.0
 description: |-
-  Vietnamese fork of fredchu/book-translator. Translate full-length books (EPUB) into
-  Vietnamese with literary tone fidelity and cross-chapter coherence, preserving EPUB
-  structure as a bilingual (source + translation interleaved) EPUB. Use when the user
+  Fork of fredchu/book-translator, retargeted for Vietnamese by default but accepting
+  any target language. Translate full-length books (EPUB) with literary tone fidelity
+  and cross-chapter coherence, preserving EPUB structure as a bilingual (source +
+  translation interleaved) EPUB. Use when the user
   says "dịch sách", "dịch truyện", "dịch novel", "dịch ebook", "book translate",
   "bilingual epub", or gives an .epub expecting literary translation. Main session
   extracts an OPF spine manifest plus a per-book glossary and style anchor, then
@@ -23,9 +24,9 @@ allowed-tools:
 mutating: true
 ---
 
-# Book Translator (Vietnamese fork)
+# Book Translator (multi-language fork, default Vietnamese)
 
-Literary EPUB → bilingual EPUB translator, targeting **Vietnamese**. Forked from
+Literary EPUB → bilingual EPUB translator, target language defaults to **Vietnamese** and accepts any target. Forked from
 fredchu/book-translator (zh-TW edition) — ported prompts, audits, and structural
 labels to Vietnamese; the coherence machinery (glossary lock, style anchor,
 carryover, audit gates) is unchanged. Optimized for novels and long-form
@@ -72,7 +73,7 @@ Vietnamese and verify one chapter before trusting a full offline run.
 
 ## Contract
 
-Given an EPUB and target language (default: Vietnamese, `vi`), this skill:
+Given an EPUB and target language (default: Vietnamese, `vi`; any language accepted — audits read `target_lang` from the run's state.json), this skill:
 
 1. Reads the entire book, extracts a glossary (characters / places / terms / chapter titles / style anchor).
 2. Auto-populates per-book nav overrides from glossary chapter titles.
@@ -201,7 +202,7 @@ quality preference for that batch.
 ### Step 1: Collect parameters
 
 - `book_path` — required, must be `.epub`
-- `target_lang` — default `vi` (Vietnamese; diacritics mandatory)
+- `target_lang` — default `vi` (Vietnamese; diacritics mandatory). Any ISO code accepted; `zh*` targets relax the Han-leak audit gate.
 - `source_lang` — source language, auto-detect from the EPUB (`en`, `ja`, `zh`, `ko`, …)
 - `style_hint` — optional user override of style anchor
 - `concurrency` — default 5; max 10 (CC quota safety)

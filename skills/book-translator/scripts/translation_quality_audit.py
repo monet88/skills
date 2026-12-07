@@ -15,13 +15,23 @@ try:
     from scripts.dispatch import contains_model_token_leak
     from scripts.epub_reader import EPUBReader
     from scripts.glossary import resolve_register
-    from scripts.paragraph_classification import reasoned_source_only_entries
+    from scripts.paragraph_classification import (
+        DEFAULT_TARGET_LANG,
+        leak_re,
+        reasoned_source_only_entries,
+        target_script_re,
+    )
 except ModuleNotFoundError:  # pragma: no cover - direct script execution path
     from audit_result import AuditResult
     from dispatch import contains_model_token_leak
     from epub_reader import EPUBReader
     from glossary import resolve_register
-    from paragraph_classification import reasoned_source_only_entries
+    from paragraph_classification import (
+        DEFAULT_TARGET_LANG,
+        leak_re,
+        reasoned_source_only_entries,
+        target_script_re,
+    )
 
 BANNED_PATTERNS = [
     "Bản dịch:",
@@ -81,13 +91,16 @@ def audit(
     min_length_ratio: float = 0.22,
     *,
     epub_path: str | None = None,
+    target_lang: str = DEFAULT_TARGET_LANG,
 ) -> tuple[bool, list[str]]:
     """Backward-compatible red-light audit result.
 
     Call :func:`audit_with_warnings` or :func:`run` to also receive yellow-light
     findings. Warnings never change the returned pass/fail gate result.
     """
-    failures, _warnings = _audit_findings(output, min_length_ratio, epub_path=epub_path)
+    failures, _warnings = _audit_findings(
+        output, min_length_ratio, epub_path=epub_path, target_lang=target_lang
+    )
     return not failures, failures
 
 
@@ -96,8 +109,11 @@ def audit_with_warnings(
     min_length_ratio: float = 0.22,
     *,
     epub_path: str | None = None,
+    target_lang: str = DEFAULT_TARGET_LANG,
 ) -> tuple[bool, list[str], list[str]]:
-    failures, warnings = _audit_findings(output, min_length_ratio, epub_path=epub_path)
+    failures, warnings = _audit_findings(
+        output, min_length_ratio, epub_path=epub_path, target_lang=target_lang
+    )
     return not failures, failures, warnings
 
 
@@ -106,11 +122,14 @@ def _audit_findings(
     min_length_ratio: float,
     *,
     epub_path: str | None,
+    target_lang: str = DEFAULT_TARGET_LANG,
 ) -> tuple[list[str], list[str]]:
     if epub_path is not None:
         output = epub_path
     if output is None:
         raise TypeError("audit() missing required output path")
+    script_re = target_script_re(target_lang)
+    leak_regex = leak_re(target_lang)
     failures: list[str] = []
     warnings: list[str] = []
     with EPUBReader(output) as reader:
@@ -131,16 +150,16 @@ def _audit_findings(
                     # Inline-bilingual paragraphs (e.g. ToC links rendered
                     # "English ｜ Vietnamese") carry their translation in the
                     # same node.
-                    if src_text not in exceptions and not _contains_target_script(src_text):
+                    if src_text not in exceptions and not script_re.search(src_text):
                         failures.append(f"{path}: source-only paragraph not in exceptions: {src_text[:120]}")
                     continue
                 tgt_text = _clean(tgt.get_text(" ", strip=True))
                 hard_target_failure = False
-                leaked_chars = _offending_han_chars(tgt_text)
+                leaked_chars = "".join(dict.fromkeys(leak_regex.findall(tgt_text)))
                 if leaked_chars:
                     hard_target_failure = True
                     failures.append(
-                        f"{path}: error: target contains untranslated Han characters "
+                        f"{path}: error: target contains untranslated source-script characters "
                         f"{leaked_chars!r}: {tgt_text[:120]}"
                     )
                 if contains_model_token_leak(tgt_text):
@@ -230,18 +249,39 @@ def _sentence_punctuation_count(text: str) -> int:
     return len(_SENTENCE_PUNCTUATION_RE.findall(text))
 
 
+def _target_lang_from_book_dir(book_dir: Path | None) -> str:
+    """Resume state records the target the run used; audits must match it."""
+    if book_dir is None:
+        return DEFAULT_TARGET_LANG
+    state_path = book_dir / "state.json"
+    if not state_path.is_file():
+        return DEFAULT_TARGET_LANG
+    try:
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return DEFAULT_TARGET_LANG
+    value = str(state.get("target_lang") or "").strip()
+    return value or DEFAULT_TARGET_LANG
+
+
 def run(
     output: Path,
     book_dir: Path | None = None,
     min_length_ratio: float | None = None,
+    target_lang: str | None = None,
 ) -> AuditResult:
     resolved_ratio = (
         _min_length_ratio_from_book_dir(book_dir)
         if min_length_ratio is None
         else min_length_ratio
     )
+    resolved_lang = (
+        target_lang
+        if target_lang is not None
+        else _target_lang_from_book_dir(book_dir)
+    )
     passed, failures, warnings = audit_with_warnings(
-        output, min_length_ratio=resolved_ratio
+        output, min_length_ratio=resolved_ratio, target_lang=resolved_lang
     )
     status = "fail" if not passed else "warn" if warnings else "pass"
     return AuditResult(
@@ -249,7 +289,11 @@ def run(
         status=status,
         failures=failures,
         warnings=warnings,
-        details={"output": str(output), "min_length_ratio": resolved_ratio},
+        details={
+            "output": str(output),
+            "min_length_ratio": resolved_ratio,
+            "target_lang": resolved_lang,
+        },
     )
 
 
@@ -312,13 +356,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--book-dir", type=Path)
+    parser.add_argument(
+        "--target-lang",
+        default=None,
+        help="target language code (default: state.json's target_lang, else 'vi')",
+    )
     args = parser.parse_args(argv)
     if not args.output.is_file():
         print(f"not a file: {args.output}", file=sys.stderr)
         return 2
     min_length_ratio = _min_length_ratio_from_book_dir(args.book_dir)
+    target_lang = args.target_lang or _target_lang_from_book_dir(args.book_dir)
     passed, failures, warnings = audit_with_warnings(
-        args.output, min_length_ratio=min_length_ratio
+        args.output, min_length_ratio=min_length_ratio, target_lang=target_lang
     )
     verdict = "FAIL" if not passed else "WARN" if warnings else "PASS"
     print(f"translation_quality_audit: {verdict}")

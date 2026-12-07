@@ -178,3 +178,21 @@ def test_english_only_nav_link_is_still_checked() -> None:
     """The exclusion keys on Vietnamese-script characters, not on being a nav link."""
     html = '<html><body><p class="con src"><a href="a.xhtml">Title Page</a></p></body></html>'
     assert len(_nodes_requiring_coverage(html)) == 1
+
+
+def test_zh_target_counts_han_sibling_as_coverage(tmp_path: Path) -> None:
+    """zh targets: a Han sibling counts as the translation, not as source leak."""
+    epub_path = tmp_path / "zh.epub"
+    _write_epub(
+        epub_path,
+        '<html><body><p class="src">This is a long English paragraph needing coverage.</p>'
+        '<p class="tgt tgt-zh">這是一段需要相鄰翻譯的英文長段落。</p></body></html>',
+    )
+    passed, failures = bilingual_coverage_audit.audit(
+        epub_path, epub_path, target_lang="zh"
+    )
+    assert passed
+    assert failures == []
+    # Under the default Vietnamese target the same Han sibling does not count.
+    passed, failures = bilingual_coverage_audit.audit(epub_path, epub_path)
+    assert not passed
