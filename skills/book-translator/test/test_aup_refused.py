@@ -13,7 +13,7 @@ import state as state_module  # type: ignore  # noqa: E402
 
 def test_aup_refused_chapter_emits_source_with_annotation(tmp_path):
     """Chapter marked aup_refused should appear in output with source text + a
-    visible 「本章因 LLM 政策拒答」note injected at the top."""
+    visible Vietnamese AUP refusal note injected at the top."""
     # Build a minimal book_dir fixture
     book_dir = tmp_path / "test_book"
     book_dir.mkdir()
@@ -79,6 +79,8 @@ def test_aup_refused_chapter_emits_source_with_annotation(tmp_path):
         aup_reason="Anthropic AUP refused this section",
     )
 
-    # Output should keep the source AND include a visible Chinese annotation
+    # Output should keep the source AND include a visible Vietnamese AUP annotation
     assert "Sensitive content here." in output_html
-    assert "本章因" in output_html or "AUP" in output_html
+    assert "Chương này bị từ chối" in output_html
+    assert "AUP" in output_html
+    assert "本章因" not in output_html

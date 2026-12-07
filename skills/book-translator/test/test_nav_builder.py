@@ -32,10 +32,26 @@ def test_build_nav_xhtml_uses_public_interface_and_nested_part_children():
 
     soup = BeautifulSoup(build_nav_xhtml(manifest, entries, "OEBPS/nav.xhtml", "OEBPS"), "html.parser")
 
-    assert soup.find("title").get_text() == "Generic Systems ｜ 中英對照"
+    assert soup.find("title").get_text() == "Generic Systems ｜ Song ngữ"
+    assert soup.find("h1").get_text() == "Contents ｜ Mục lục"
     assert soup.find("a", href="part.xhtml").get_text() == "PART I ｜ Phần I"
     assert soup.find("a", href="ch1.xhtml").get_text() == "Chapter 1 ｜ 第一章"
     assert soup.find("ol").find("ol") is not None
+
+
+def test_build_nav_xhtml_zh_target_uses_chinese_labels():
+    manifest = {"title": "Generic Systems"}
+    entries = [{
+        "id": "ch1", "original_idref": "c1", "original_path": "OEBPS/ch1.xhtml",
+        "role": "body", "first_heading": "Chapter 1", "output_strategy": "translate",
+        "_translations_extra": {"nav_overrides": {"c1": "第一章"}},
+    }]
+    soup = BeautifulSoup(
+        build_nav_xhtml(manifest, entries, "OEBPS/nav.xhtml", "OEBPS", target_lang="zh-tw"),
+        "html.parser",
+    )
+    assert soup.find("title").get_text() == "Generic Systems ｜ 中英對照"
+    assert soup.find("h1").get_text() == "Contents ｜ 目錄"
 
 
 def test_patch_toc_ncx_whole_file_wins_over_fragment_sibling():

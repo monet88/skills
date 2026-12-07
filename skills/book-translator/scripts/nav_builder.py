@@ -53,9 +53,26 @@ def nav_path(manifest: dict, opf_path: str | None) -> str | None:
     return f"{opf_dir}/nav.xhtml" if opf_dir else "nav.xhtml"
 
 
-def build_nav_xhtml(manifest: dict, entries: list[dict], nav_path: str, opf_dir: str) -> str:
+def build_nav_xhtml(
+    manifest: dict,
+    entries: list[dict],
+    nav_path: str,
+    opf_dir: str,
+    target_lang: str = "vi",
+) -> str:
     """Generate the bilingual nav.xhtml content for the assembled EPUB."""
     title = html.escape(str(manifest.get("title") or manifest.get("book_stem") or "Book"))
+    lang_code = str(target_lang or "vi").strip() or "vi"
+    lower = lang_code.lower()
+    if lower.startswith("zh"):
+        title_suffix = "中英對照"
+        toc_heading = "Contents ｜ 目錄"
+    elif lower.startswith("vi"):
+        title_suffix = "Song ngữ"
+        toc_heading = "Contents ｜ Mục lục"
+    else:
+        title_suffix = "Bilingual"
+        toc_heading = "Contents"
     nav_entries = [
         entry for entry in entries
         if entry.get("output_strategy") not in {"drop_explicit", "nav_generated"}
@@ -75,14 +92,15 @@ def build_nav_xhtml(manifest: dict, entries: list[dict], nav_path: str, opf_dir:
         _render_nav_item(entry, children_by_parent.get(str(entry.get("id")), []), nav_path, opf_dir)
         for entry in top_level
     )
+    escaped_lang = html.escape(lang_code)
     return f"""<?xml version="1.0" encoding="utf-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="vi" xml:lang="vi">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="{escaped_lang}" xml:lang="{escaped_lang}">
   <head>
-    <title>{title} ｜ 中英對照</title>
+    <title>{title} ｜ {title_suffix}</title>
   </head>
   <body>
     <nav epub:type="toc" id="toc" role="doc-toc">
-      <h1>Contents ｜ 目錄</h1>
+      <h1>{toc_heading}</h1>
       <ol>
 {body}
       </ol>

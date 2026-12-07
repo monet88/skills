@@ -17,6 +17,7 @@ try:  # pragma: no cover - import mode depends on caller
         DEFAULT_TARGET_LANG,
         LEGACY_ENGLISH_MIN_LENGTH,
         is_english_content,
+        leak_re,
         reasoned_source_only_entries,
         target_script_re,
         untranslated_reason,
@@ -29,6 +30,7 @@ except ImportError:  # pragma: no cover
         DEFAULT_TARGET_LANG,
         LEGACY_ENGLISH_MIN_LENGTH,
         is_english_content,
+        leak_re,
         reasoned_source_only_entries,
         target_script_re,
         untranslated_reason,
@@ -49,6 +51,8 @@ def _audit_with_warnings(
         raise TypeError("audit() missing required output path")
     del source
     script_re = target_script_re(target_lang)
+    leak_regex = leak_re(target_lang)
+    latin_target = not str(target_lang).lower().startswith(("zh", "ja"))
     failures: list[str] = []
     warnings: list[str] = []
     with EPUBReader(output) as reader:
@@ -63,9 +67,20 @@ def _audit_with_warnings(
                 continue
             for node in _source_nodes_requiring_coverage(soup, script_re):
                 sibling = _next_tag(node)
-                if sibling is not None and script_re.search(sibling.get_text(" ", strip=True)):
-                    continue
                 text = _clean(node.get_text(" ", strip=True))
+                if sibling is not None:
+                    sib_text = _clean(sibling.get_text(" ", strip=True))
+                    if script_re.search(sib_text):
+                        continue
+                    if (
+                        latin_target
+                        and _is_target(sibling)
+                        and _is_newly_in_scope(text)
+                        and sib_text
+                        and sib_text.casefold() != text.casefold()
+                        and not leak_regex.search(sib_text)
+                    ):
+                        continue
                 if text in exceptions:
                     continue
                 # Short identifiers/non-Latin metadata never entered the old

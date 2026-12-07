@@ -55,7 +55,7 @@ _safe_uid = opf_builder._safe_uid
 def assemble(book_dir: Path, out_path: Path, strict_nav: bool = True) -> Path:
     """Run the full manifest, rewrite, nav/NCX, archive, and fallback-OPF pipeline.
 
-    strict_nav: when True (default), every spine item must resolve to a Chinese
+    strict_nav: when True (default), every spine item must resolve to a Vietnamese
     nav label via translations_extra.json nav_overrides, glossary
     chapter_titles_zh, or STRUCTURAL_LABELS; missing labels raise
     ValueError. Set False only for low-level fixtures that do not exercise
@@ -68,6 +68,7 @@ def assemble(book_dir: Path, out_path: Path, strict_nav: bool = True) -> Path:
     translations_extra = _load_translations_extra(book_dir)
     spine_entries = [_entry_with_translations_extra(entry, translations_extra) for entry in _manifest_spine(manifest)]
     state = _load_state(book_dir)
+    target_lang = str(state.get("target_lang") or paragraph_classification_module.DEFAULT_TARGET_LANG)
     translation_paths = _preflight(book_dir, spine_entries, state)
     source_epub = Path(str(manifest.get("source_epub", "")))
     opf_path = manifest.get("opf_path") or opf_builder.fallback_opf_path()
@@ -103,7 +104,9 @@ def assemble(book_dir: Path, out_path: Path, strict_nav: bool = True) -> Path:
 
     item_nav_path = nav_builder.nav_path(manifest, opf_path)
     if item_nav_path:
-        replacements[item_nav_path] = nav_builder.build_nav_xhtml(manifest, spine_entries, item_nav_path, opf_dir).encode("utf-8")
+        replacements[item_nav_path] = nav_builder.build_nav_xhtml(
+            manifest, spine_entries, item_nav_path, opf_dir, target_lang=target_lang
+        ).encode("utf-8")
         nav_problems = nav_builder.missing_nav_translation_warnings(spine_entries)
         if nav_problems:
             if strict_nav:
@@ -123,7 +126,7 @@ def assemble(book_dir: Path, out_path: Path, strict_nav: bool = True) -> Path:
                     spine_entries,
                 ).encode("utf-8")
 
-    _emit_translations_payload(book_dir, replacements, compatibility_items, opf_dir, represented_entries)
+    _emit_translations_payload(book_dir, replacements, compatibility_items, opf_dir, represented_entries, target_lang=target_lang)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if source_epub.is_file():
@@ -257,11 +260,13 @@ def _emit_translations_payload(
     compatibility_items: dict[str, bytes],
     opf_dir: str,
     represented_entries: list[dict],
+    *,
+    target_lang: str = paragraph_classification_module.DEFAULT_TARGET_LANG,
 ) -> None:
     """Bundle translations metadata and reasoned source-only exceptions.
 
-    Missing/non-Vietnamese targets on translate pages are exceptions only when the
-    paragraph classifier can explain why from location plus content. A missing
+    Missing/non-target-script targets on translate pages are exceptions only when
+    the paragraph classifier can explain why from location plus content. A missing
     sibling by itself is never a reason: unexplained omissions must stay visible
     to the audits.
     """
@@ -276,7 +281,7 @@ def _emit_translations_payload(
             payload[posixpath.join(payload_dir, path.name)] = path.read_bytes()
 
     source_only_key = posixpath.join(payload_dir, "source_only.json")
-    han = _re.compile(r"[一-鿿]")
+    script_re = paragraph_classification_module.target_script_re(target_lang)
 
     def _clean(text: str) -> str:
         return _re.sub(r"\s+", " ", text).strip()
@@ -307,15 +312,15 @@ def _emit_translations_payload(
             class_=lambda v: bool(v) and "src" in (v if isinstance(v, list) else str(v).split())
         ):
             txt = _clean(src_node.get_text(" ", strip=True))
-            if not txt or han.search(txt) or txt in seen:
+            if not txt or script_re.search(txt) or txt in seen:
                 continue
             next_tag = src_node.find_next_sibling()
-            has_han_target = bool(
+            has_target_script = bool(
                 next_tag is not None
                 and "tgt" in set(next_tag.get("class", []))
-                and han.search(next_tag.get_text(" ", strip=True))
+                and script_re.search(next_tag.get_text(" ", strip=True))
             )
-            if has_han_target:
+            if has_target_script:
                 continue
 
             reason: str | None = None

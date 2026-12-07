@@ -71,7 +71,8 @@ def test_build_nav_xhtml_uses_manifest_title_and_parent_ids():
     part_li, acknowledgments_li = top_lis
     child_ol = part_li.find("ol", recursive=False)
 
-    assert soup.find("title").get_text() == "Generic Systems ｜ 中英對照"
+    assert soup.find("title").get_text() == "Generic Systems ｜ Song ngữ"
+    assert soup.find("h1").get_text() == "Contents ｜ Mục lục"
     assert "Co-Intelligence" not in xhtml
     assert child_ol is not None
     assert len(child_ol.find_all("li", recursive=False)) == 2

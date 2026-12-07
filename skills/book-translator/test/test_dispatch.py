@@ -83,7 +83,7 @@ def test_build_subagent_prompt_counts_paragraphs_and_renders_separator_check():
     prompt = dispatch.build_subagent_prompt(
         chapter_label="1", book_title="Test Book", source_lang="en", target_lang="vi",
         glossary={"characters": {}, "places": {}, "terms": {},
-                  "style_anchor": {"register": "商管科普 narrative", "avoid": [], "prefer": []}},
+                  "style_anchor": {"register": "narrative non-fiction", "avoid": [], "prefer": []}},
         style_sample="", carryover="", chapter_html="<p>One.</p><p>Two.</p>",
     )
     assert "Source paragraph count: 2" in prompt
@@ -439,50 +439,45 @@ def test_detect_aup_refusal_returns_none_for_clean_translation():
 
 
 def test_subagent_prompt_includes_bocky_style_rules():
-    """Bocky's verified style rules (5-8) must reach every subagent prompt:
-    並列格式 / 第一人稱保留 / 對話與打油詩保幽默 / 不學術化.
+    """Ported style rules (5-8) must reach every subagent prompt:
+    parenthetical acronyms / first-person preserved / dialogue & limericks / non-academic.
     """
     prompt = dispatch.build_subagent_prompt(
         chapter_label="3", book_title="Animal Farm", source_lang="en", target_lang="vi",
         glossary={"characters": {}, "places": {}, "terms": {},
-                  "style_anchor": {"register": "商管科普 narrative", "avoid": [], "prefer": []}},
-        style_sample="範本。", carryover="", chapter_html="<p>I asked AI.</p>",
+                  "style_anchor": {"register": "narrative non-fiction", "avoid": [], "prefer": []}},
+        style_sample="Mẫu văn phong.", carryover="", chapter_html="<p>I asked AI.</p>",
     )
-    # Rule 5: 中英並列 format example
-    assert "中文（English）" in prompt
     assert "LLM" in prompt and "RLHF" in prompt
-    # Rule 6: 保留第一人稱 - explicit negative
-    assert "筆者" in prompt or "我問 AI" in prompt
-    # Rule 7: 例句/AI 對話/打油詩
-    assert "limerick" in prompt or "打油詩" in prompt
-    assert "對話" in prompt
-    # Rule 8: 不學術化
-    assert "學術" in prompt
-    assert "商管科普" in prompt
+    assert "tác giả" in prompt and "Tôi hỏi AI" in prompt
+    assert "limerick" in prompt.lower()
+    assert "narrative non-fiction" in prompt
+    assert "中英並列" not in prompt
 
 
 def test_subagent_prompt_literary_register_rejects_parallel_names():
     prompt = dispatch.build_subagent_prompt(
         chapter_label="1", book_title="Test Book", source_lang="en", target_lang="vi",
-        glossary={"characters": {"Source Name": "譯名"}, "places": {}, "terms": {},
+        glossary={"characters": {"Source Name": "Tên dịch"}, "places": {}, "terms": {},
                   "style_anchor": {"register": "literary plain prose with fable cadence", "avoid": [], "prefer": []}},
         style_sample="", carryover="", chapter_html="<p>Source Name looked.</p>",
     )
-    assert "NO 中英並列" in prompt
+    assert "NO inline English glosses" in prompt
     assert "Plain prose with fable cadence" in prompt
-    assert "商管" not in prompt
+    assert "Plain everyday Chinese" not in prompt
+    assert "中英並列" not in prompt
 
 
 def test_subagent_prompt_non_fiction_register_uses_parallel_terms():
     prompt = dispatch.build_subagent_prompt(
         chapter_label="1", book_title="Test Book", source_lang="en", target_lang="vi",
         glossary={"characters": {}, "places": {}, "terms": {},
-                  "style_anchor": {"register": "商管科普 narrative", "avoid": [], "prefer": []}},
+                  "style_anchor": {"register": "narrative non-fiction", "avoid": [], "prefer": []}},
         style_sample="", carryover="", chapter_html="<p>LLM.</p>",
     )
-    assert "中英並列" in prompt
-    assert "中文（English）" in prompt
-    assert "商管/社科 narrative" in prompt
+    assert "mô hình ngôn ngữ lớn (LLM)" in prompt
+    assert "Overall register: narrative non-fiction" in prompt
+    assert "中英並列" not in prompt
 
 
 def test_subagent_prompt_academic_register_uses_precision_rules():
@@ -494,8 +489,9 @@ def test_subagent_prompt_academic_register_uses_precision_rules():
         register_override="academic_technical",
     )
     assert "precise technical terminology" in prompt
-    assert "學術論述，精確優先" in prompt
+    assert "academic technical, precision first" in prompt
     assert "precision dominates over readability" in prompt
+    assert "學術論述" not in prompt
 
 
 def test_html_to_paragraphs_dedups_blockquote_nested_p():

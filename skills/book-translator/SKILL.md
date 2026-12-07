@@ -66,6 +66,17 @@ tool (parallel fan-out, default concurrency 5). Works with any harness that
 can spawn subagents (Claude Code, omp, Codex, Antigravity, …). Best quality
 for literary tone.
 
+### Antigravity harness (`swarm` mode)
+
+When running in **Antigravity** (where the `swarm` tool is available) AND either **(a) the book has ≥ 20 `translate` chapters** OR **(b) the user asks to pin a specific model or manage quota across a long run**, explicitly use the `swarm` tool instead of one-off `invoke_subagent` calls:
+
+1. Call `swarm{action:"models"}` first to inspect live models and quota. Pin bulk translators and the verifier to the user-requested cost-saving model (e.g., `gemini-4-hydrogen-low`, or leave `model` unset to match the coordinator's model when no cost override was requested); reserve stronger tiers (e.g., `gemini-4-neon-high`) for the Ch. 1–2 style anchor and single-chapter escalation after a failed marker retry. If a worker exhausts quota, hot-switch it with `swarm{action:"model"}` instead of killing and re-adding.
+2. Keep a lean, reusable pool on `workspace: "inherit"` (so gitignored book directories remain directly accessible): **`translator-1`..`translator-5`** plus **one `verifier`** — never spawn one worker per chapter.
+3. Split ownership cleanly:
+   - **`verifier`** exclusively owns `extract_epub.py`, building per-chapter prompts (filter glossary via `dispatch.select_terms_for_text` and omit `chapter_titles_zh` on long books + inject 200-char carryover), running `validate_translation` / `extract_aligned_translation` / `translation_log` / `state.json` updates, post-batch romanization & Han-leak scans, `assemble.py`, and `audit_suite.py` (on Windows, always invoke scripts with `python -X utf8`).
+   - **`translator-1`..`translator-5`** write raw `[[PARA_N]]` output directly to `chapters/item_NNN_raw.txt` and post only a 1-line `[done]` handoff to `@verifier` (never paste full chapter text onto the board, and avoid `@all` for routine traffic).
+4. For short books (`< 20` `translate` chapters) or non-Antigravity harnesses (Claude Code, OMP, Codex), keep using standard `Agent` / `Task` / `invoke_subagent` fan-out.
+
 Removed from this fork: the upstream author's personal `agent-orch` quota gate
 (macOS path) and the omlx/Ollama/cloud-vLLM offline engines. The offline provider
 scripts (`providers/`, `translate_book_ollama.py`, `cloud_llm.sh`) still ship for

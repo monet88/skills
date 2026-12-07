@@ -196,3 +196,35 @@ def test_zh_target_counts_han_sibling_as_coverage(tmp_path: Path) -> None:
     # Under the default Vietnamese target the same Han sibling does not count.
     passed, failures = bilingual_coverage_audit.audit(epub_path, epub_path)
     assert not passed
+
+
+def test_short_diacritic_free_vietnamese_translation_passes_without_warning(tmp_path: Path) -> None:
+    epub_path = tmp_path / "short_vi.epub"
+    _write_epub(
+        epub_path,
+        '<html><body><p class="src">Clang!</p><p class="tgt tgt-zh">Keng!</p></body></html>',
+    )
+    result = bilingual_coverage_audit.run(epub_path, epub_path)
+    assert result.status == "pass"
+    assert result.warnings == []
+    assert result.failures == []
+
+
+def test_short_english_echo_and_han_leak_still_warn(tmp_path: Path) -> None:
+    echo_epub = tmp_path / "short_echo.epub"
+    _write_epub(
+        echo_epub,
+        '<html><body><p class="src">Begin Reading</p><p class="tgt tgt-zh">Begin Reading</p></body></html>',
+    )
+    echo_result = bilingual_coverage_audit.run(echo_epub, echo_epub)
+    assert echo_result.status == "warn"
+    assert len(echo_result.warnings) == 1
+
+    han_epub = tmp_path / "short_han.epub"
+    _write_epub(
+        han_epub,
+        '<html><body><p class="src">Clang!</p><p class="tgt tgt-zh">鏗！</p></body></html>',
+    )
+    han_result = bilingual_coverage_audit.run(han_epub, han_epub)
+    assert han_result.status == "warn"
+    assert len(han_result.warnings) == 1

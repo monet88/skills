@@ -75,8 +75,8 @@ Read the full text below and extract:
     characters. Use standard {target_lang} labels for structural pages (Cover,
     Title Page, Copyright, Dedication, Introduction, Acknowledgments, Notes,
     About the Author, Index, Glossary). For numbered chapters, use clean
-    readable forms such as "Chương 1　tên chương"; for part dividers, use forms
-    such as "Phần I　tên phần".
+    readable forms such as "Chương 1: Tên chương"; for part dividers, use forms
+    such as "Phần I: Tên phần".
   - style_anchor: a JSON object describing the author's register so subagent
     translators can match the tone. Fields:
       register: one short phrase (e.g. "literary plain prose")

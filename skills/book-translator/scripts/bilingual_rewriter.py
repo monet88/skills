@@ -48,7 +48,7 @@ _AUP_NOTE_HTML_TEMPLATE = (
     '<div class="aup-refused-note" '
     'style="border-left: 4px solid #c44; padding: 0.5em 1em; margin: 1em 0; '
     'background: #fff4f0; font-size: 0.9em;">'
-    '<strong>本章因 LLM 政策拒答，保留原文未譯</strong><br/>'
+    '<strong>Chương này bị từ chối theo chính sách LLM, giữ nguyên bản gốc chưa dịch</strong><br/>'
     "This chapter was refused by the translation LLM's usage policy; "
     "the original English is preserved verbatim. "
     '<em>Reason: {reason}</em>'

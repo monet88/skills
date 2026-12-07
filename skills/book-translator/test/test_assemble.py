@@ -375,3 +375,38 @@ def test_insert_bilingual_promotes_header_heading_and_uses_nav_override():
     assert "第一章　過去" in out_html
     assert "第一段。" in out_html and "第二段。" in out_html
     assert "<header" not in out_html
+
+
+def test_source_only_json_skips_vietnamese_translated_notes_paragraphs(tmp_path: Path):
+    """Translated Vietnamese paragraphs on a notes/translate page must not be added to source_only.json."""
+    book_dir = _make_book_dir(tmp_path)
+    mf_path = book_dir / "manifest.json"
+    mf = json.loads(mf_path.read_text(encoding="utf-8"))
+    mf["spine"][1]["original_path"] = "OEBPS/xhtml/notes.xhtml"
+    mf["spine"][1]["src_href"] = "OEBPS/xhtml/notes.xhtml"
+    mf["chapters"][0]["src_href"] = "OEBPS/xhtml/notes.xhtml"
+    mf["chapters"][0]["original_path"] = "OEBPS/xhtml/notes.xhtml"
+    mf_path.write_text(json.dumps(mf, ensure_ascii=False), encoding="utf-8")
+
+    (book_dir / "chapters" / "item_002.html").write_text(
+        "<html><body>"
+        "<p>A long enough English note paragraph that has a valid Vietnamese translation sibling.</p>"
+        "<p>An untranslated English bibliographic note paragraph that remains source-only.</p>"
+        "</body></html>",
+        encoding="utf-8",
+    )
+    (book_dir / "chapters" / "ch_01_translation.txt").write_text(
+        "Một đoạn ghi chú đã được dịch sang tiếng Việt đầy đủ dấu.", encoding="utf-8"
+    )
+    (book_dir / "state.json").write_text(
+        json.dumps({"target_lang": "vi", "chapters": {"item_002": {"status": "done"}}}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    out = tmp_path / "out.epub"
+    assemble.assemble(book_dir, out, strict_nav=False)
+    with zipfile.ZipFile(out) as z:
+        source_only_paths = [n for n in z.namelist() if n.endswith("translations/source_only.json")]
+        entries = json.loads(z.read(source_only_paths[0]).decode("utf-8")) if source_only_paths else []
+    assert not any("valid Vietnamese translation sibling" in e.get("src_text", "") for e in entries)
+    untranslated = next((e for e in entries if "remains source-only" in e.get("src_text", "")), None)
+    assert untranslated is not None and untranslated.get("reason") == "notes"

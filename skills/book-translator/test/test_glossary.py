@@ -65,7 +65,7 @@ def test_resolve_register_matches_configured_registers():
     literary = glossary.resolve_register(
         {"style_anchor": {"register": "literary plain prose with fable cadence"}}
     )
-    narrative = glossary.resolve_register({"style_anchor": {"register": "商管科普 narrative"}})
+    narrative = glossary.resolve_register({"style_anchor": {"register": "narrative non-fiction"}})
     unknown = glossary.resolve_register({"style_anchor": {"register": "totally unknown register"}})
 
     assert literary and literary["id"] == "literary_fiction"
@@ -87,12 +87,17 @@ def test_resolve_register_override_returns_none_for_missing_or_empty_id():
 
 def test_resolve_register_rules_returns_register_rules():
     rules = glossary.resolve_register_rules(
-        {"style_anchor": {"register": "商管科普 narrative"}},
+        {"style_anchor": {"register": "narrative non-fiction"}},
         fallback_rules=["fallback"],
     )
     assert rules
     assert rules != ["fallback"]
-    assert "中英並列" in rules[0]
+    assert "LLM" in rules[0] and "parentheses" in rules[0]
+
+
+def test_register_hints_contains_no_han_characters():
+    import re
+    assert not re.search(r"[\u4e00-\u9fff]", REGISTER_HINTS_PATH.read_text("utf-8"))
 
 
 def test_resolve_register_rules_returns_fallback_when_register_has_no_rules(monkeypatch):
