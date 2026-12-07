@@ -9,16 +9,19 @@ Generate or revise **two ready-to-paste Glossarion prompts** by default: `system
 
 ## 1. Inspect source evidence
 
-1. **Sample broadly before drafting:** Read opening chapters (Ch 1–5). When given a multi-chapter folder or EPUB (>50 chapters), also sample **mid** (~50%) and **late** (last 2–3) chapters to catch mid-book translator/romanization shifts, late power-system reveals, aggregator watermarks, and footnote conventions.
-2. **Check glossary coverage of the latest arc before trusting an existing glossary:** a glossary extracted from only part of the book silently lacks every name introduced later — techniques, epithets, places, factions — and the translator then paraphrases those names (see `NAMES AND PROPER NOUNS`). Diff late-arc capitalised compounds against the glossary; extract or append the tail arc separately rather than assuming full coverage. Verify each addition against the published translation before writing it, and never assume a low model confidence means the term is unimportant — a name appearing only in the final 100 chapters is still a name.
-3. **Extract facts from text only:** Identify surface language, original-language family (Korean, Chinese, Japanese, Western, other), genre/hybrid features, POV/voice, dialogue register, social hierarchy, naming pattern, power/UI system, and recurring translation risks. Never infer plot, gender, Hanja/Hanzi, rank, or kinship from a title or romanized name alone.
-4. **Ask one focused question only when materially blocked:**
+1. **Pass 1 — Sample every act before drafting:** Read **Prologue / Ch. 0–3** (never skip a prologue; it often sets POV, true rank, or core world lore). For multi-chapter folders or EPUBs (>50 chapters), also sample **2–3 mid chapters** (~30%, ~60%), **source-seam chapters** whenever a book merges multiple translators/sites, and the **last 2–3 chapters** to catch late reveals, watermarks, and footnote conventions.
+2. **Pass 2 — Verify definitions & cross-book name shifts before writing `<NOVEL_PROFILE>`:**
+   - **Grep in-text definitions:** For every institutional title, mythic/power-system term, rank, or protagonist birth-order you plan to put in `<NOVEL_PROFILE>`, grep its first-mention/explanation lines instead of relying on textbook meaning (e.g., an institution named *Valkyrie* may mean royal princesses rather than winged warriors).
+   - **Fuzzy early-vs-late proper-noun diff (>50 chapters):** Compare capitalized proper nouns between early and late halves (or across translator seams), then inspect context for each high-similarity pair so true translator drifts are unified in both prompts while distinct near-homonyms (e.g., *Edric* vs. *Eldrick*) get an explicit do-not-merge guardrail.
+3. **Check glossary coverage of the latest arc before trusting an existing glossary:** a glossary extracted from only part of the book silently lacks every name introduced later — techniques, epithets, places, factions — and the translator then paraphrases those names (see `NAMES AND PROPER NOUNS`). Diff late-arc capitalised compounds against the glossary; extract or append the tail arc separately rather than assuming full coverage. Verify each addition against the published translation before writing it, and never assume a low model confidence means the term is unimportant — a name appearing only in the final 100 chapters is still a name.
+4. **Extract facts from text only:** Identify surface language, original-language family (Korean, Chinese, Japanese, Western, other), genre/hybrid features, POV/voice, dialogue register, social hierarchy, naming pattern, power/UI system, and recurring translation risks. Ground every claim about plot, gender, Hanja/Hanzi, rank, or kinship in read text rather than inferring from a title or romanized name alone.
+5. **Ask one focused question only when materially blocked:**
    - Origin unclear and changes localization → *"Novel gốc là Hàn, Trung, Nhật hay phương Tây?"*
    - Modern-linked Murim hybrid where user preference is ambiguous → *"Tên nhân vật để Romaja (kiểu Murim Login) hay dịch 100% Hán-Việt?"*
    - Target language defaults to **Vietnamese**. Do not browse external novel lore unless asked.
-5. **On existing-pack audits:** Read both existing prompt files plus representative source excerpts. When a local Glossarion checkout is present (`F:\CodeBase\Glossarion\src`), verify live placeholder behavior in `extract_glossary_from_epub.py` and `relations_tracking.py` rather than guessing.
+6. **On existing-pack audits:** Read both existing prompt files plus representative source excerpts. When a local Glossarion checkout is present (`F:\CodeBase\Glossarion\src`), verify live placeholder behavior in `extract_glossary_from_epub.py` and `relations_tracking.py` rather than guessing.
 
-*Done when:* origin, genre branch(es), naming mode, hierarchy, and key risks are grounded in observed text.
+*Done when:* origin, genre branch(es), naming mode, every institutional/power term destined for `<NOVEL_PROFILE>`, and every early-vs-late proper-noun shift or near-homonym pair are verified against quoted source text.
 
 ## 2. Select naming mode & load only needed references
 
