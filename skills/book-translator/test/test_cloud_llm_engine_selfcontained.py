@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from ._bash import run_bash
+
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "cloud_llm.sh"
 MODEL = "XReyRobert/Qwopus3.6-27B-v2-GPTQ-Pro-v1"
@@ -135,14 +137,7 @@ def _env(tmp_path: Path, port: int, engine: str) -> dict[str, str]:
 
 def _run(env: dict[str, str], *args: str):
     cli_args = list(args) if args else ["--", "--book", "x.epub"]
-    return subprocess.run(
-        ["/bin/bash", str(SCRIPT), *cli_args],
-        cwd=REPO,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    return run_bash(SCRIPT, cli_args, cwd=REPO, env=env, timeout=30)
 
 
 def test_missing_book_stops_before_provider_calls(tmp_path: Path) -> None:

@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from ._bash import run_bash
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_cloud_llm import FAKE_ADAPTIVE_PROBE, FAKE_TRANSLATE, MODEL, _serve_models  # noqa: E402
 
@@ -92,8 +94,7 @@ def _setup(tmp_path: Path, port: int) -> dict[str, str]:
 
 
 def _run(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["/bin/bash", str(SCRIPT), *args], capture_output=True, text=True, errors="replace",
-                          env=env, timeout=180, cwd=REPO)
+    return run_bash(SCRIPT, list(args), cwd=REPO, env=env, timeout=180)
 
 
 def _calls(env) -> list[str]:

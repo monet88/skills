@@ -21,6 +21,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from ._bash import bash_executable, run_bash
+except ImportError:  # test_cloud_llm_colab imports this file as a plain module
+    from _bash import bash_executable, run_bash  # type: ignore[no-redef]
+
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "cloud_llm.sh"
 LIB_DIR = Path(os.environ.get("BOOK_TRANSLATOR_CLOUD_LIB_DIR", Path.home() / "dev/srt-skill/scripts"))
@@ -178,7 +183,7 @@ def _setup(tmp_path: Path, *, port: int, offers=None) -> dict[str, str]:
 def _run(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
     # Use macOS's system Bash 3.2 rather than a Homebrew Bash found via PATH;
     # cloud_llm.sh must keep working with set -u when optional arrays are empty.
-    return subprocess.run(["/bin/bash", str(SCRIPT), *args], capture_output=True, text=True, errors="replace", env=env, timeout=180, cwd=REPO)
+    return run_bash(SCRIPT, args, cwd=REPO, env=env, timeout=180)
 
 
 def _calls(env) -> list[str]:
@@ -699,7 +704,7 @@ def test_machine_memory_not_recorded_on_user_interrupt(tmp_path: Path) -> None:
     env = _setup(tmp_path, port=1)
     env["CLOUD_LLM_BOOT_WAIT_MIN"] = "5"  # 給足時間，確保訊號送到時還在等待就緒迴圈
     proc = subprocess.Popen(
-        ["/bin/bash", str(SCRIPT), "--", "--book", "x.epub"],
+        *[bash_executable(), str(SCRIPT), "--", "--book", "x.epub"],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, cwd=REPO,
     )
     try:
@@ -887,7 +892,7 @@ def test_terminate_captures_final_container_log_on_sigterm_trap(tmp_path: Path) 
     env = _setup(tmp_path, port=1)
     env["CLOUD_LLM_BOOT_WAIT_MIN"] = "5"
     proc = subprocess.Popen(
-        ["/bin/bash", str(SCRIPT), "--", "--book", "x.epub"],
+        *[bash_executable(), str(SCRIPT), "--", "--book", "x.epub"],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, cwd=REPO,
     )
     try:
@@ -919,7 +924,7 @@ def test_append_container_log_tail_dedupes_repeated_content(tmp_path: Path) -> N
     env["CLOUD_LLM_BOOT_WAIT_MIN"] = "5"
     env["CLOUD_LLM_POLL_SECONDS"] = "0"
     proc = subprocess.Popen(
-        ["/bin/bash", str(SCRIPT), "--", "--book", "x.epub"],
+        *[bash_executable(), str(SCRIPT), "--", "--book", "x.epub"],
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, cwd=REPO,
     )
     try:
