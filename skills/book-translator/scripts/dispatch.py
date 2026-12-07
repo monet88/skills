@@ -1,6 +1,6 @@
 """Subagent dispatch prompt + helpers.
 
-The Agent tool call happens in the main Claude Code session. This module gives
+The Agent tool call happens in the main agent session. This module gives
 the main session:
   - build_subagent_prompt(): assemble the full per-chapter translation prompt
   - extract_translation_text(): clean a chapter HTML down to plain text for input
@@ -247,7 +247,7 @@ def build_ollama_chunk_prompt(
 
     Strips the legal-context block, glossary JSON, style anchor, register
     rules, and self-verification rule from `SUBAGENT_PROMPT_TEMPLATE`. Those
-    were designed for Anthropic Opus's larger attention budget; small local
+    were designed for a larger model's attention budget; small local
     models (hy-mt2:7b Q4_K_M) treated the structured ~1500-token prompt as
     noise and sometimes stopped at the prompt boundary with empty output
     (observed `done_reason=stop, eval_count=1` on item_004/item_005 of The

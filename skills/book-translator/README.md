@@ -8,7 +8,7 @@ paragraphs interleaved after every source content paragraph. Default target lang
 labels are retuned for Vietnamese, and any other target language works — Chinese
 targets relax the Han-leak audit gate automatically. The upstream author's personal infrastructure
 (`agent-orch` quota gate, omlx/Ollama/cloud-vLLM engine defaults) is documented as
-removed — the Anthropic subagent path is the supported engine.
+removed — the subagent path is the supported engine (any harness that can dispatch subagents: Claude Code, omp, Codex, Antigravity, …).
 
 > Not a generic "throw text at an LLM" translator. The pipeline is split between deterministic structural preservation and LLM-driven translation, with five separate audit gates that fail closed.
 
@@ -107,11 +107,11 @@ Python 3.10+ with:
 - `lxml`
 - `pytest` (dev only)
 
-No LLM SDK is imported directly. Translation is performed by parallel Claude Code subagents dispatched by `dispatch.py` (Claude Opus 4.7), using a glossary + style anchor + carryover protocol for cross-chunk coherence.
+No LLM SDK is imported directly. Translation is performed by parallel subagents dispatched by `dispatch.py`, using a glossary + style anchor + carryover protocol for cross-chunk coherence.
 
 ---
 
-## Usage (inside Claude Code)
+## Usage (inside your agent)
 
 Trigger phrases the skill responds to:
 
@@ -125,7 +125,7 @@ The skill walks you through glossary confirmation, prints a chapter 1 preview, a
 
 ## Offline path (local models, no API cost)
 
-Besides the Claude-subagent path above, the whole book can be translated by a
+Besides the subagent path above, the whole book can be translated by a
 local model on Apple Silicon via [omlx](https://github.com/jundot/omlx):
 
 ```bash
@@ -301,11 +301,11 @@ Python 3.10+：
 - `lxml`
 - `pytest`（開發用）
 
-沒有直接引用 LLM SDK。翻譯是由 `dispatch.py` 派出去的 Claude Code 平行 subagent（Claude Opus 4.7）執行，用 glossary + style anchor + carryover 三件套維持跨段一致性。
+沒有直接引用 LLM SDK。翻譯是由 `dispatch.py` 派出去的平行 subagent 執行（任何能派 subagent 的 harness 皆可），用 glossary + style anchor + carryover 三件套維持跨段一致性。
 
 ---
 
-## 用法（在 Claude Code 內）
+## 用法（在 agent 內）
 
 觸發詞：
 

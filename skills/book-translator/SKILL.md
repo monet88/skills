@@ -61,8 +61,10 @@ Real user phrases that should route here:
 
 ## Translation provider (engine)
 
-The primary engine is **Anthropic Claude subagents** via the agent `Agent`/`Task`
-tool (parallel fan-out, default concurrency 5). Best quality for literary tone.
+The primary engine is **subagents** dispatched via the agent `Agent`/`Task`
+tool (parallel fan-out, default concurrency 5). Works with any harness that
+can spawn subagents (Claude Code, omp, Codex, Antigravity, …). Best quality
+for literary tone.
 
 Removed from this fork: the upstream author's personal `agent-orch` quota gate
 (macOS path) and the omlx/Ollama/cloud-vLLM offline engines. The offline provider
@@ -87,7 +89,7 @@ Given an EPUB and target language (default: Vietnamese, `vi`; any language accep
 ## Architecture
 
 ```
-Main session (Claude Code, Opus 4.7 for ch.01 anchor)
+Main session (any agent harness; strongest available model for ch.01 anchor)
 ├── 1. extract_epub.py book.epub → full OPF spine manifest v2   (deterministic)
 ├── 2. glossary build (LLM call in main session)               (latent)
 │      └── reads full book → glossary.json
@@ -205,7 +207,7 @@ quality preference for that batch.
 - `target_lang` — default `vi` (Vietnamese; diacritics mandatory). Any ISO code accepted; `zh*` targets relax the Han-leak audit gate.
 - `source_lang` — source language, auto-detect from the EPUB (`en`, `ja`, `zh`, `ko`, …)
 - `style_hint` — optional user override of style anchor
-- `concurrency` — default 5; max 10 (CC quota safety)
+- `concurrency` — default 5; max 10 (provider rate-limit safety)
 - `out_dir` — default same dir as input
 
 ### Step 2: Extract full OPF spine
@@ -509,7 +511,7 @@ When an audit catches a regression in a single chapter, repair it offline
 without re-dispatching the subagent:
 
 ```bash
-python3 ~/.claude/skills/book-translator/scripts/replay_chapter.py \
+python3 <skills-dir>/book-translator/scripts/replay_chapter.py \
     --book-dir <out_dir>/<book_stem> \
     --chapter item_007 \
     --rewrite-translation-file
@@ -556,9 +558,9 @@ The quality gate evaluates a real Opus-4.7 translation output, not the SKILL.md
 scaffold. Running it on a synthetic / scaffold-stage sample tests the wrong
 thing.
 
-When this skill is **invoked from within a Claude Code main session** (the typical
+When this skill is **invoked from within an agent main session** (the typical
 case), the main-session LLM runs the eval through the **`Agent` tool**, NOT the
-Python adapter / `claude --print` subprocess. CC has nesting detection that
+Python adapter / `claude --print` subprocess. Some harnesses have nesting detection that
 blocks recursive `claude` CLI calls, so the subprocess path will hang.
 
 **In-CC flow** (use this when the user types `/skillify book-translator` or
@@ -572,9 +574,9 @@ blocks recursive `claude` CLI calls, so the subprocess path will hang.
    multiple tool uses):
    - **Slot A**: `subagent_type=general-purpose`, `model=opus`, prompt = the eval prompt.
    - **Slot B**: `subagent_type=general-purpose` with a Bash call invoking
-     `python3 ~/.claude/skills/codex-dispatch/scripts/codex_dispatch_role.py`
-     (MODE=verifier, task = the eval prompt) — uses GPT-5 / GPT-4.1 via OpenAI
-     subscription, **does not consume CC quota**.
+     the `codex-dispatch` helper (optional external skill; skip Slot B if unavailable)
+     (MODE=verifier, task = the eval prompt) — an OpenAI-based independent
+     second opinion, kept from upstream; optional.
 5. Parse both JSON replies with `scripts.slots.base.parse_score_json`,
    aggregate with `scripts.aggregator.aggregate`, persist via
    `scripts.receipt.write_receipt`.
@@ -762,7 +764,7 @@ population; true collisions remain manual. Do not copy `proposed_zh` into
 - `<out_dir>/<book_stem>/images/` — every inline image from the source EPUB, flattened to bare filenames. `assemble.py` calls `html_to_blocks()` to interleave text-translation pairs with standalone image blocks (`<div><img/></div>` and `<figure>` wrappers); inline decorative imgs inside `<p>text<img/></p>` are dropped as visual markers
 - `<out_dir>/<book_stem>_bilingual.epub` — final bilingual EPUB (the only artifact the user needs to keep)
 
-All paths under user-provided `out_dir` (default: directory of input epub). The skill does NOT write to `~/.claude`, system cache, git, Apple Notes, or any other location.
+All paths under user-provided `out_dir` (default: directory of input epub). The skill does NOT write to the agent's skills directory, system cache, git, or any other location.
 
 ## Fixtures
 

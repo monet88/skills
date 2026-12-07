@@ -1,6 +1,6 @@
 """Glossary extraction prompt + parse/validate helpers.
 
-The actual LLM call happens in the main Claude Code session (not in this script),
+The actual LLM call happens in the main agent session (not in this script),
 because the model is already loaded and the call should be inline. This module
 gives the main session:
   - GLOSSARY_PROMPT: the system+user prompt template
