@@ -263,7 +263,7 @@ def _nav_label(entry: dict) -> str:
         or _exact_translation_for_text(_contents_style(first), entry)
     )
     if not zh:
-        zh = _fallback_translation(first, entry) if first else "未命名"
+        zh = _fallback_translation(first, entry) if first else "(untitled)"
     if first and first != zh and len(first) < 80:
         return f"{first} / {zh}"
     return zh

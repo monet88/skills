@@ -233,3 +233,15 @@ def _write_epub(tmp_path: Path, body: str) -> Path:
         )
         z.writestr("OEBPS/xhtml/chapter.xhtml", f"<html><body>{body}</body></html>")
     return epub
+
+
+def test_ja_target_is_allowed_to_contain_han(tmp_path: Path):
+    """Japanese output legitimately uses kanji; the leak gate must relax for ja."""
+    epub = _write_epub(
+        tmp_path,
+        '<p class="src">This is a deliberately long English source paragraph for the audit.</p>'
+        '<p class="tgt tgt-zh">これは十分に長い日本語の訳文で、品質監査を通過するためのものです。</p>',
+    )
+    passed, failures = translation_quality_audit.audit(epub, target_lang="ja")
+    assert passed
+    assert failures == []

@@ -12,6 +12,7 @@ from pathlib import PurePosixPath
 
 HAN_RE = re.compile(r"[\u4e00-\u9fff]")
 VIET_RE = re.compile(r"[\u00C0-\u01B0\u1EA0-\u1EF9]")
+_KANA_RE = re.compile(r"[\u3040-\u30ff]")
 _ASCII_LETTER_RE = re.compile(r"[A-Za-z]")
 _IDENTIFIER_RE = re.compile(r"[._A-Za-z0-9-]{6,}")
 _BARE_NUMBER_RE = re.compile(r"(?:[0-9]{1,4}|[IVXLCDM]{1,8})")
@@ -28,16 +29,29 @@ def target_script_re(target_lang: str) -> re.Pattern:
     """Characters a correct translation in `target_lang` must contain.
 
     Vietnamese (and any Latin-script target) is detected via Vietnamese
-    diacritics; Chinese targets are detected via Han characters. Used both for
-    "this node already carries its translation" checks and, inverted, for the
-    source-leak gate.
+    diacritics; Chinese targets via Han characters; Japanese targets via kana
+    (kana is unambiguous Japanese). Used both for "this node already carries
+    its translation" checks and, inverted, for the source-leak gate.
     """
-    return HAN_RE if str(target_lang).lower().startswith("zh") else VIET_RE
+    lang = str(target_lang).lower()
+    if lang.startswith("zh"):
+        return HAN_RE
+    if lang.startswith("ja"):
+        return _KANA_RE
+    return VIET_RE
 
 
 def leak_re(target_lang: str) -> re.Pattern:
-    """Characters a target must NEVER contain (returns empty-ish regex for zh)."""
-    return re.compile(r"\b\B") if str(target_lang).lower().startswith("zh") else HAN_RE
+    """Characters a target must NEVER contain (source-script leak gate).
+
+    Returns a never-matching regex for targets where Han characters are part
+    of the language itself (zh, ja) — the gate only makes sense for
+    Latin-script targets.
+    """
+    if str(target_lang).lower().startswith(("zh", "ja")):
+        return re.compile(r"\b\B")
+    return HAN_RE
+
 
 # The length the coverage universe has always used. `bilingual_coverage_audit`
 # reads it from here so the "what counts as English content" threshold and the
