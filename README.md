@@ -53,6 +53,7 @@ Clone this repository and copy the desired skill folder from `skills/<skill-name
 | [`kvpn`](skills/kvpn) | Operate the Kaspersky VPN Unlimited user-space rotating proxy (`kvpn`), WireGuard locations, split-tunnel exclusions, and Windows System Proxy. |
 | [`linuxdo`](skills/linuxdo) | Search, browse, and read `linux.do` (L站) topics, categories, tags, and latest/top threads via Exa MCP without a login account. |
 | [`novel-prompt`](skills/novel-prompt) | Create, audit, and optimize Glossarion prompt packs (`system_prompt.md`, `glossary_extract_prompt.md`, optional `glossary_refinement_user_prompt.md`) for Vietnamese fiction translation across Murim, wuxia, xianxia, fantasy, LitRPG, showbiz, Japanese LN and hybrids. |
+| [`python-skill-selector`](skills/python-skill-selector) | Before any Python work (project, script, package, feature, or module), pick and install vetted Python skills at project scope (`uvx library-skills`, Beautiful Python clean-code base, Astral toolchain, and domain libraries). |
 | [`video-clone`](skills/video-clone) | Clone, remix, or motion-transfer an existing video via Google Flow V2V (`flow edit`, 3–15s) or Create mode (`flow video` First+Last + `gptimg` face-swap) with `360p`/`720p` generation and `1080p` upscaling. |
 | [`vids`](skills/vids) | Generate, edit, animate, extend, or upscale AI videos and generate/edit images via `vids`, `flow` (Omni 1.2 V2V + `p0UkFb` upscale), and `gptimg` backed by the shared ShardBrowser pool. |
 
