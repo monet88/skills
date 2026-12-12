@@ -26,7 +26,7 @@ python -X utf8 scripts/novel_trans.py init --source <epub_or_txt_dir> --workspac
 
 - Reuse an existing approved `system_prompt.md` and `glossary_extract_prompt.md` when present in the **Translation Workspace** or novel folder.
 - Otherwise, invoke the `novel-prompt` skill to author both files from source samples and run its `validate_prompt_pack.py` until `FORMAT VALIDATION: PASS`.
-- *Done when*: both prompt files exist and pass `validate_prompt_pack.py`.
+- *Done when*: the **Prompt Pack** exists and passes `validate_prompt_pack.py`.
 
 ## 3. Extract & Lock **Canon Glossary**
 
@@ -71,7 +71,7 @@ python -X utf8 scripts/novel_trans.py commit --workspace <ws> --chapter <N> --dr
 # For split chapters: --draft-parts <p1,p2,...>
 ```
 
-- Strips accidental markdown fences, merges split chunks, enforces `<p>` parity, word-count ratio, non-stub length (`>= 2KB` when source `>= 2KB`), script residue compliance, and valid ending punctuation.
+- Strips accidental markdown fences, merges split chapter parts, enforces `<p>` parity, word-count ratio, non-stub length (`>= 2KB` when source `>= 2KB`), script residue compliance, and valid ending punctuation.
 - On failure (`ok: false`): fix reported `issues` in staging and re-run `commit`.
 - On pass: backs up any prior file to `_retranslate_backup/`, writes `response_*.html` atomically, updates `translation_progress.json` (`v2.1`), and returns `carryover`.
 - *Done when*: every chapter in the chunk returns `ok: true` from `commit`.

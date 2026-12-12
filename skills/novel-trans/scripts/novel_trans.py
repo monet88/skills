@@ -377,13 +377,25 @@ def _load_manifest_or_fail(workspace: Path) -> dict[str, Any]:
     return json.loads(manifest_path.read_text(encoding="utf-8"))
 
 
+def _default_glossary_path(workspace: Path) -> Path:
+    return workspace / "Glossary" / f"{workspace.name}_glossary.csv"
+
+
 def cmd_prep_glossary(args: argparse.Namespace) -> int:
     workspace = Path(args.workspace).resolve()
     manifest = _load_manifest_or_fail(workspace)
     chapters: list[dict[str, Any]] = manifest.get("chapters", [])
     wanted = _parse_range_spec(args.range)
+    extracted_marker = workspace / "_agent_staging" / "glossary_extracted.json"
+    already_extracted: set[int] = set()
+    if not args.force and extracted_marker.is_file():
+        try:
+            already_extracted = {int(n) for n in json.loads(extracted_marker.read_text(encoding="utf-8"))}
+        except Exception:
+            already_extracted = set()
     if wanted is not None:
         chapters = [c for c in chapters if int(c["actual_num"]) in wanted]
+    chapters = [c for c in chapters if int(c["actual_num"]) not in already_extracted]
 
     prompt_path = Path(args.prompt_file).resolve() if args.prompt_file else (workspace / "glossary_extract_prompt.md")
     if not prompt_path.is_file():
@@ -444,8 +456,15 @@ def _parse_worker_glossary_file(path: Path) -> list[dict[str, Any]]:
 def cmd_merge_glossary(args: argparse.Namespace) -> int:
     _ensure_glossarion_paths()
     workspace = Path(args.workspace).resolve()
-    glossary_path = Path(args.glossary).resolve() if args.glossary else (workspace / "Glossary" / f"{workspace.name}_glossary.csv")
+    glossary_path = Path(args.glossary).resolve() if args.glossary else _default_glossary_path(workspace)
     glossary_path.parent.mkdir(parents=True, exist_ok=True)
+    extracted_marker = workspace / "_agent_staging" / "glossary_extracted.json"
+    extracted_nums: set[int] = set()
+    if not args.replace and extracted_marker.is_file():
+        try:
+            extracted_nums = {int(n) for n in json.loads(extracted_marker.read_text(encoding="utf-8"))}
+        except Exception:
+            extracted_nums = set()
 
     with contextlib.redirect_stdout(sys.stderr):
         import extract_glossary_from_epub as eg  # type: ignore
@@ -468,6 +487,7 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
                 frag_path = Path(spec).resolve()
                 m = re.search(r"(\d+)", frag_path.stem)
                 ch_num = int(m.group(1)) if m else 1
+            extracted_nums.add(ch_num)
             rows = _parse_worker_glossary_file(frag_path)
             if rows:
                 rt.record_relations(
@@ -510,29 +530,43 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
             output_dir=str(workspace),
             glossary_path=str(glossary_path),
         )
-        eg.save_glossary_csv(deduped, str(glossary_path))
+        reserved = {"type", "raw_name", "translated_name", "gender", "relations"}
+        custom_fields = ["description", "subtype", "translation_mode", "aliases"]
+        for row in deduped:
+            for k in row.keys():
+                ks = str(k).strip()
+                if ks and ks not in reserved and ks not in custom_fields:
+                    custom_fields.append(ks)
+        prev_custom = os.environ.get("GLOSSARY_CUSTOM_FIELDS")
+        os.environ["GLOSSARY_CUSTOM_FIELDS"] = json.dumps(custom_fields)
+        try:
+            eg.save_glossary_csv(deduped, str(glossary_path))
+        finally:
+            if prev_custom is None:
+                os.environ.pop("GLOSSARY_CUSTOM_FIELDS", None)
+            else:
+                os.environ["GLOSSARY_CUSTOM_FIELDS"] = prev_custom
         clean_res = backend.clean_glossary_file(str(glossary_path))
         audit_res = backend.audit_glossary_file(str(glossary_path))
 
     conflicts: list[dict[str, Any]] = list(pre_conflicts)
-    for bucket in (
-        "same_raw_diff_translated",
-        "character_homonym_collision",
-        "alias_raw_conflict",
-        "romanization_split",
-        "broken_or_truncated_entry",
-        "description_contradiction",
-    ):
-        items = audit_res.get(bucket) or []
-        for item in items:
-            conflicts.append({"kind": bucket, "detail": item})
+    seen_conflict_keys = {(c.get("kind"), str(c.get("raw_name", "")).lower()) for c in conflicts}
+    for item in audit_res.get("conflicts") or []:
+        if not isinstance(item, dict):
+            continue
+        ckey = (item.get("kind"), str(item.get("raw_name", "")).lower())
+        if ckey not in seen_conflict_keys:
+            conflicts.append(item)
+            seen_conflict_keys.add(ckey)
+
+    _atomic_write_json(extracted_marker, sorted(extracted_nums))
 
     return _emit_json(
         {
             "ok": True,
             "glossary_path": str(glossary_path),
             "relations_tracker_path": str(tracker_path),
-            "total_entries": clean_res.get("after_count", len(deduped)),
+            "total_entries": clean_res.get("kept_count", len(deduped)),
             "removed_honorifics": clean_res.get("removed_count", 0),
             "audit_passed": len(conflicts) == 0,
             "conflicts": conflicts,
@@ -572,7 +606,7 @@ def cmd_prep_chapters(args: argparse.Namespace) -> int:
     chunk_size = max(1, int(args.chunk_size))
     selected = selected[:chunk_size]
 
-    glossary_path = Path(args.glossary).resolve() if args.glossary else (workspace / "Glossary" / f"{workspace.name}_glossary.csv")
+    glossary_path = Path(args.glossary).resolve() if args.glossary else _default_glossary_path(workspace)
     glossary_text = glossary_path.read_text(encoding="utf-8") if glossary_path.is_file() else ""
 
     payload_dir = workspace / "_agent_staging" / "chapter_payloads"
@@ -691,6 +725,7 @@ def _validate_draft_html(
     src_html: str,
     draft_html: str,
     *,
+    naming_mode: str,
     min_ratio: float,
     max_ratio: float,
     allow_cjk: bool,
@@ -698,6 +733,10 @@ def _validate_draft_html(
     from bs4 import BeautifulSoup
 
     issues: list[dict[str, Any]] = []
+    if len(re.findall(r"<p\b", draft_html, re.I)) != len(re.findall(r"</p\s*>", draft_html, re.I)) or len(
+        re.findall(r"<section\b", draft_html, re.I)
+    ) != len(re.findall(r"</section\s*>", draft_html, re.I)):
+        issues.append({"code": "malformed_html", "message": "Unbalanced <p> or <section> HTML tags detected."})
     src_soup = BeautifulSoup(src_html, "html.parser")
     draft_soup = BeautifulSoup(draft_html, "html.parser")
 
@@ -741,13 +780,13 @@ def _validate_draft_html(
     if re.search(r"(?m)^#{1,6}\s+\S", draft_plain) or re.search(r"\*\*[^*\n]{1,80}\*\*", draft_plain):
         issues.append({"code": "markdown_leak", "message": "Raw markdown heading or bold syntax detected."})
 
-    if not allow_cjk:
+    if not allow_cjk and naming_mode in ("full-han-viet", "hybrid-world-hv", "preserve"):
         m_cjk = re.search(r"[\u4e00-\u9fff\uac00-\ud7af\u3040-\u30ff]{2,}", draft_plain)
         if m_cjk:
             issues.append(
                 {
                     "code": "foreign_script_residue",
-                    "message": f"Untranslated CJK/Hangul/Kana residue detected: {m_cjk.group(0)}",
+                    "message": f"Untranslated CJK/Hangul/Kana residue detected ({naming_mode}): {m_cjk.group(0)}",
                 }
             )
 
@@ -806,6 +845,7 @@ def cmd_commit(args: argparse.Namespace) -> int:
     issues, stats = _validate_draft_html(
         ch.get("body_html") or "",
         draft_html,
+        naming_mode=args.naming_mode,
         min_ratio=float(args.min_ratio),
         max_ratio=float(args.max_ratio),
         allow_cjk=bool(args.allow_cjk),
@@ -948,7 +988,7 @@ def cmd_qa(args: argparse.Namespace) -> int:
     source_path = str(Path(args.source).resolve()) if args.source else str(manifest["epub_path"])
     glossary_path = str(Path(args.glossary).resolve()) if args.glossary else None
     if glossary_path is None:
-        default_g = workspace / "Glossary" / f"{workspace.name}_glossary.csv"
+        default_g = _default_glossary_path(workspace)
         if default_g.is_file():
             glossary_path = str(default_g)
 
@@ -978,21 +1018,20 @@ def cmd_qa(args: argparse.Namespace) -> int:
         )
 
     flagged: set[int] = set()
-    for bucket in ("missing_names", "markdown_leaks", "stub_chapters"):
+    for item in names_res.get("missing_name_findings") or []:
+        if isinstance(item, dict):
+            for ch_num in item.get("missed_sample") or []:
+                if isinstance(ch_num, int):
+                    flagged.add(ch_num)
+    for bucket in ("markdown_leak_chapters", "stub_chapters"):
         for item in names_res.get(bucket) or []:
             if isinstance(item, dict) and isinstance(item.get("chapter"), int):
                 flagged.add(int(item["chapter"]))
-            elif isinstance(item, str):
-                m = re.search(r"(\d+)", item)
-                if m:
-                    flagged.add(int(m.group(1)))
 
-    if isinstance(scan_res, dict):
-        for item in scan_res.get("flagged_chapters") or []:
-            if isinstance(item, int):
-                flagged.add(item)
-            elif isinstance(item, dict) and isinstance(item.get("chapter_num"), int):
-                flagged.add(int(item["chapter_num"]))
+    # scan_html_folder writes qa_issues / status="qa_failed" into translation_progress.json
+    for ch_num, entry in _load_progress_map(workspace).items():
+        if entry.get("qa_issues") or entry.get("status") == "qa_failed":
+            flagged.add(ch_num)
 
     flagged_list = sorted(flagged)
     return _emit_json(
@@ -1066,6 +1105,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pg.add_argument("--prompt-file", help="Path to glossary_extract_prompt.md")
     p_pg.add_argument("--group-size", type=int, default=20, help="Chapters per extraction group")
     p_pg.add_argument("--range", help="Optional chapter range (e.g. 101-150)")
+    p_pg.add_argument("--force", action="store_true", help="Include chapters already recorded as extracted")
     p_pg.set_defaults(func=cmd_prep_glossary)
 
     p_mg = sub.add_parser("merge-glossary", help="Merge, deduplicate, record relations, clean, and audit glossary")

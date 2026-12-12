@@ -233,6 +233,35 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.equal(merge2.json.ok, true);
     assert.equal(merge2.json.audit_passed, true);
     assert.equal(merge2.json.conflicts.length, 0);
+
+    // Verify backend.audit_glossary_file conflicts (broken_or_truncated_entry) are surfaced
+    const csvHomonym = path.join(tmpRoot, 'frag_homonym.csv');
+    fs.writeFileSync(
+      csvHomonym,
+      'type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations\ncharacter,Namgung,Nam Cung,Male,Bare compound surname,cultivator,translate,,\n',
+      'utf8',
+    );
+    const mergeHomonym = runHelper([
+      'merge-glossary',
+      '--workspace', wsDir,
+      '--glossary', glossaryPath,
+      '--inputs', `${csv1}:1,${csv2}:3,${csvHomonym}:3`,
+      '--replace',
+    ]);
+    assert.equal(mergeHomonym.json.audit_passed, false);
+    assert.ok(mergeHomonym.json.conflicts.some((c) => c.kind === 'broken_or_truncated_entry'));
+
+    // Restore clean glossary and confirm prep-glossary skips already-extracted chapters 1 & 3
+    const mergeClean = runHelper([
+      'merge-glossary',
+      '--workspace', wsDir,
+      '--glossary', glossaryPath,
+      '--inputs', `${csv1}:1,${csv2}:3`,
+      '--replace',
+    ]);
+    assert.equal(mergeClean.json.audit_passed, true);
+    const prepSkip = runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
+    assert.deepEqual(prepSkip.json.groups.flatMap((g) => g.chapters), [2]);
   });
 
   test('Slice 3: prep-chapters builds worker blocks with compressed glossary, chapter-gated relations, and oversized split', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, () => {
@@ -281,12 +310,13 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     const draftPath = path.join(wsDir, '_agent_staging', 'drafts', 'ch_001.html');
     fs.mkdirSync(path.dirname(draftPath), { recursive: true });
 
-    // 1. Rejections: <p> collapse, ratio violation, CJK residue, broken ending punctuation
-    fs.writeFileSync(draftPath, '<section><h1>Chương 1: Thức Tỉnh</h1><p>Tóm tắt ngắn.</p></section>', 'utf8');
+    // 1. Rejections: <p> collapse, malformed HTML, ratio violation, CJK residue, broken ending punctuation
+    fs.writeFileSync(draftPath, '<section><h1>Chương 1: Thức Tỉnh</h1><p>Tóm tắt ngắn.</section>', 'utf8');
     const badP = runHelper(['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath], { allowFail: true });
     assert.notEqual(badP.code, 0);
     assert.equal(badP.json.ok, false);
     assert.ok(badP.json.issues.some((i) => i.code === 'paragraph_count_mismatch'));
+    assert.ok(badP.json.issues.some((i) => i.code === 'malformed_html'));
     assert.ok(!fs.existsSync(path.join(wsDir, 'response_chapter-001.html')), 'Rejected draft must not create canonical file');
 
     const badCjk = runHelper(
@@ -464,7 +494,21 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.equal(prog.chapters['-3'].status, 'completed');
     assert.equal(prog.chapters['-3'].special_type, 'headers');
 
-    // 2. 0-token QA (helper + real glossarion CLI)
+    // 2. 0-token QA: verify defect detection on markdown leak, then clean pass
+    const ch4OutPath = path.join(wsDir, 'response_chapter-004.html');
+    const cleanCh4Html = fs.readFileSync(ch4OutPath, 'utf8');
+    fs.writeFileSync(ch4OutPath, cleanCh4Html.replace('<p>', '<p>**LEAKED MARKDOWN** '), 'utf8');
+    const qaBad = runHelper([
+      'qa',
+      '--workspace', wsDir,
+      '--source', manifest.epub_path,
+      '--glossary', glossaryPath,
+      '--mode', 'quick',
+    ]);
+    assert.equal(qaBad.json.ok, false);
+    assert.ok(qaBad.json.flagged_chapters.includes(4));
+    fs.writeFileSync(ch4OutPath, cleanCh4Html, 'utf8');
+
     const qaRes = runHelper([
       'qa',
       '--workspace', wsDir,
