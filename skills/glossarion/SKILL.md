@@ -32,13 +32,14 @@ Check `exists: true` in `novel status` before assuming a novel has translation s
 glossarion --json config show
 glossarion --json config show --key prompt_profiles
 glossarion --json config list-models
+glossarion --json config test-keys -c D:\Novel-Translate\config-free.json --instance 2
 ```
 
 ## 3. Safe Read & QA Checks
 
 - `glossarion --json glossary audit -i <glossary.csv> --fail-on-conflicts` — catch alias/romanization/truncation conflicts before translating.
-- `glossarion --json qa names -s <novel.epub> -t <translated_dir> --fail-on-issues` — fast check for missing glossary names, markdown leaks, and `<2KB` stub chapters.
-- `glossarion --json qa scan -s <novel.epub> -t <translated_dir> --mode quick` — see QA Scan Mode Selection below.
+- `glossarion --json qa names -s <novel.epub> -t <translated_dir> --fail-on-issues` — fast check for missing glossary names, untranslated chapter headings, markdown leaks, and `<2KB` stub chapters.
+- `glossarion --json qa scan -s <novel.epub> -t <translated_dir> --mode quick` — skips LLM `ai_truncation` by default in `quick` mode (pass `--ai-truncation` to enable). See QA Scan Mode Selection below.
 
 ### QA Scan Mode Selection & Token Cost
 
@@ -71,7 +72,7 @@ For concurrent runs alongside the GUI or another CLI job, pass `--instance 2` to
 - Do **not** run `novel retranslate --all-selected` without an explicit `-r/--chapters` range.
 - Do **not** run `qa clear --all` without verifying flagged chapters are false positives (e.g., `potential_truncation` text exists in source `chapter-<N>.txt`).
 - Do **not** publish or upload (`drive sync`, `share upload`, `share delete`) unless requested.
-- Do **not** pass `cli/commandcode/*` or `cli/ds/deepseek-flash`; prefer `cli/gemini-4-hydrogen` (or configured fallback `cli/claude-sonnet-5-5`).
+- Do **not** pass `cli/commandcode/*` or `cli/ds/deepseek-flash`; prefer `cli/gemini-4-hydrogen` (or configured fallback `cli/claude-sonnet-5-5`). For free-tier Gemini keys, pass `-c D:\Novel-Translate\config-free.json --instance 2 -m gemini-3.5-flash-lite` (manage keys via `config import-keys`, `config set-key-enabled`, `config test-keys`).
 - Do **not** pass `--pixeldrain-key` on the CLI when `PIXELDRAIN_API_KEY` env var can be used.
 
 ## 6. Specialized Playbooks & Canonical Examples
