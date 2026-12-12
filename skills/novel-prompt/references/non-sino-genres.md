@@ -12,6 +12,7 @@ Load this reference **only** for Western fantasy, LitRPG/System/Hunter, military
 
 - **Prioritize:** System/UI notifications (`Hệ Thống`, `Cửa Sổ Trạng Thái`, `Cửa Sổ Kỹ Năng`, `Túi Đồ`, `Cửa Hàng`); stats/attributes, classes/jobs, levels/grades (`F–S`, `EX`), skills/traits/perks/titles, quests (Main/Sudden/Hidden/Chain) & rewards, items/equipment/materials/currencies, status effects, cooldowns, damage types, Dungeons/Gates/Towers, Hunter Associations, Guilds, Mana Stones (`Ma Thạch`), Awakened (`Thức Tỉnh Giả`).
 - **Formatting:** Render system/status boxes in crisp, terse UI language — never rewrite UI blocks as flowing literary prose. Preserve exact brackets, symbols, countdowns, percentages, and stat numbers.
+- **UI address & modern register:** Default modern System/Tower notifications to neutral `Bạn` or pronoun-less impersonal Vietnamese (`[Đã nhận được lời triệu hồi của Tòa Tháp.]`); reserve `Ngài` or `Ký chủ` strictly when source UI is explicitly deferential, royal, or cultivation-system. Keep modern numerals (`hai mươi nghìn`, not `hai vạn`), metric symbols (`cm`, `m`, `km`, `kg`), and contemporary combat phrasing (`một đòn`, not `một hiệp giao phong`) outside any explicit archaic/Murim floor.
 - **Naming:** Keep modern Korean Hunter/player personal names and guild/company names in clean standard Romaja without hyphens unless glossary specifies otherwise; translate descriptive dungeon, skill, title, and system names consistently into Vietnamese.
 
 ## 3. Military / Political / Magitech / Steampunk Fantasy

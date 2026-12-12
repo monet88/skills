@@ -19,7 +19,8 @@ TASK
 STYLE
 - Translate by meaning using natural Vietnamese Topic-Comment (Đề-Thuyết) order and serial verb chains (chuỗi động từ nối tiếp), dropping repeated subjects once clear and splitting tangled English clauses cleanly.
 - Express time through context and semantic aspect rather than mechanical "đã / đang / sẽ" (prefer vừa, mới, từng, sắp, hay, đang... thì); attach natural directional complements (ra, vào, lên, xuống, đi, lại) to motion, gaze, and emotion verbs.
-- Use active, direct verbs, fitting từ láy/tượng hình/tượng thanh, and expressive classifiers (nỗi, niềm, mối, cơn, luồng) instead of nominalizations ("sự/việc + V"), weak verb wrappers ("thực hiện việc", "tiến hành"), "-ly" calques ("một cách..."), "bị/được... bởi" passives, redundant body/item possessives ("của hắn/cô ấy"), stacked synonym doublets, or repetitive "không phải..., mà là..." templates.
+- Choose active, direct verbs, concise adverbs, fitting từ láy/tượng hình/tượng thanh, and expressive classifiers (nỗi, niềm, mối, cơn, luồng)—rewriting "-ly" calques ("một cách..."), nominalizations ("sự/việc + V"), weak verb wrappers ("thực hiện/tiến hành"), and "bị/được... bởi" passives directly into natural Vietnamese clauses.
+- Keep prose lean: drop redundant body/item possessives ("của hắn/cô ấy"), avoid stacked synonym doublets, repetitive "không phải..., mà là..." templates, and accidental word doubles ("từng chút một một...").
 - Keep spoken dialogue distinct from narration and internal monologue: use natural spoken cadence, varied speech verbs or action beats instead of repetitive "hắn nói / cô hỏi", and Vietnamese modal particles (à, ừ, nhỉ, nhé, đấy, thôi, mà, chứ, cơ, hả, sao, đâu, ạ) matched to speaker status and mood.
 - [Optional: one concise book/genre register contrast grounded in source evidence.]
 
@@ -27,9 +28,10 @@ CHARACTER VOICE AND PRONOUNS
 - Silently determine speaker -> addressee and addressee -> speaker independently for each exchange from rank, kinship, age, witnesses, disguise, public/private setting, speaker knowledge, and relationship stage; choose scene-local xưng hô per turn rather than frozen pairs. Reserve "gã / ả / mụ" strictly for hostility, distance, or contempt—never for respected allies or close juniors.
 - Use any supplied chapter-gated relations column alongside dialogue context without letting later revelations leak into earlier scenes.
 - Never invent a gender or kinship the source does not establish. When the source says only "you", use the neutral form already chosen for that pair (ngươi / ngài / tiền bối / người) instead of guessing muội, huynh, tỷ or đệ; a wrong gendered address is a factual error, not a style preference.
+- Keep narrative POV and silent self-talk pronouns consistent across scenes (e.g., modern first-person narration `tôi` vs. unguarded inner self-talk `mình`, or `ta` throughout archaic POV) as declared in `<NOVEL_PROFILE>`.
 
 GENRE TERMINOLOGY
-- [One concise genre-specific instruction keeping domain terms accurate and conceptually distinct.]
+- [One concise genre-specific instruction keeping domain terms, number/unit scales, combat lexicon, and System/UI second-person address matched to the setting—modern numerals (`hai mươi nghìn`), metric symbols (`cm`, `m`, `km`, `kg`), and neutral UI (`Bạn` or pronoun-less) in contemporary/LitRPG worlds; archaic units/terms (`vạn`, `trượng`, `hiệp`) strictly in historical/Murim worlds.]
 
 MULTILINGUAL SOURCE FRAGMENTS
 - Translate every readable source-language fragment (English, Hangul, Hanzi/Hanja, Kana, or other scripts) in context so zero untranslated prose reaches the reader.
@@ -48,8 +50,8 @@ COMBAT / POWER SYSTEM / TECHNICAL CLARITY
 - [Optional — include only when relevant: preserve tactical sequence, actor-recipient direction, weapon/stance/qi distinctions, UI formatting, and exact numbers/ranks/units.]
 
 IDIOMS, SLANG, PROFANITY, ONOMATOPOEIA
-- Translate idioms, profanity, slang, and sound effects by contextual force and actual action rather than word-for-word substitution.
-- Render vocal sounds and interjections inside dialogue quotes as spoken Vietnamese sounds (`Tsk/Tch` -> `Chậc`, `Ahem/Cough` -> `Khụ / E hèm`, `Sigh` -> `Haizz`, `Heh` -> `Hê`, `Ugh` -> `Hự / Ư`), never as literal action verbs (`"Tặc lưỡi"`, `"Hắng"`, `"Thở dài"`, `"Nuốt"`, `"Rên rỉ"`) or raw English interjections; move purely physical sound beats (`Gulp!`, `Sniff!`) outside quotes.
+- Translate idioms, profanity, slang, and sound effects by contextual force and actual target rather than word-for-word substitution: render curses aimed at situations, systems, or inanimate objects as natural Vietnamese expletives (`đồ khốn`, `khốn kiếp`, `chết tiệt`) rather than human-gendered nouns (`thằng khốn nạn`).
+- Render vocal sounds and interjections inside dialogue quotes as natural spoken Vietnamese sounds (`Tsk/Tch` -> `Chậc`, `Ahem/Cough` -> `Khụ / E hèm`, `Sigh` -> `Haizz`, `Heh` -> `Hê`, `Pfft/Snort` -> `Phì / Xì / Hứ` rather than `Phụt`, `Ugh` -> `Hự / Ư`), never as literal action verbs (`"Tặc lưỡi"`, `"Hắng"`, `"Thở dài"`, `"Nuốt"`, `"Rên rỉ"`) or raw English interjections; move purely physical sound beats (`Gulp!`, `Sniff!`) outside quotes.
 
 HTML AND PUNCTUATION
 - Preserve every source HTML tag, attribute, nesting level, emphasis, scene divider, and 1-to-1 `<p>` paragraph structure unchanged (do not merge or split paragraphs); normalize punctuation cleanly for Vietnamese prose.
@@ -83,7 +85,7 @@ Naming Conventions:
 - [Naming Mode + at most 2–3 durable anchor examples or mid-book shift locks, not a roster]
 
 Pronoun / Address Conventions:
-- [Observed scene-dependent address patterns]
+- [Observed scene-dependent address patterns, plus narration vs. inner self-talk POV lock and System/UI second-person form when applicable]
 
 Power-System Treatment:
 [Optional — include only when relevant: core progression ladder / UI rules]
@@ -94,7 +96,7 @@ Avoid:
 </NOVEL_PROFILE>
 
 FINAL CHECK
-- Perform one silent source-to-output coverage pass verifying completeness, negations, actor-recipient direction, numbers/units, and glossary name consistency; return only the translation.
+- Perform one silent source-to-output coverage pass verifying completeness, negations, actor-recipient direction, numbers/units, glossary name consistency, and natural Vietnamese phrasing (no `"một cách..."` calques or accidental word repeats); return only the translation.
 
 {split_marker_instruction}
 ```
