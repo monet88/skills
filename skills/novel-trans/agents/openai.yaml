@@ -1,0 +1,9 @@
+interface:
+  display_name: Novel Trans
+  short_description: Agent-native Glossarion novel translation pipeline using coding agent quota
+  default_prompt: Use novel-trans to translate this novel into Vietnamese using coding-agent quota while keeping Glossarion artifacts compatible.
+policy:
+  products:
+    - chatgpt
+    - codex
+  allow_implicit_invocation: true
