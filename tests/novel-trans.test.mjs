@@ -1,6 +1,6 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync, execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,28 +33,88 @@ function parseFrontmatter(content) {
   return { data, body: content.slice(match[0].length).trim() };
 }
 
-function runHelper(args, { allowFail = false } = {}) {
-  try {
-    const stdout = execFileSync(PYTHON, ['-X', 'utf8', HELPER, ...args], {
-      encoding: 'utf8',
-      timeout: 120000,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', GLOSSARION_ROOT },
-    });
-    return { code: 0, json: JSON.parse(stdout) };
-  } catch (err) {
-    if (!allowFail) {
-      const stderr = String(err.stderr || '').trim();
-      if (stderr) err.message = `${err.message}\n--- helper stderr ---\n${stderr}`;
-      throw err;
+const WORKER_SCRIPT = [
+  'import contextlib, io, json, sys',
+  `sys.path.insert(0, ${JSON.stringify(path.join(SKILL_ROOT, 'scripts'))})`,
+  'import novel_trans',
+  'real_out = sys.stdout',
+  'for line in sys.stdin:',
+  '    line = line.strip()',
+  '    if not line: continue',
+  '    argv = json.loads(line)',
+  '    buf_out, buf_err = io.StringIO(), io.StringIO()',
+  '    code = 0',
+  '    try:',
+  '        with contextlib.redirect_stdout(buf_out), contextlib.redirect_stderr(buf_err):',
+  '            code = int(novel_trans.main(argv))',
+  '    except SystemExit as e:',
+  '        code = int(e.code) if isinstance(e.code, int) else 1',
+  '    real_out.write(json.dumps({"code": code, "stdout": buf_out.getvalue(), "stderr": buf_err.getvalue()}) + "\\n")',
+  '    real_out.flush()',
+].join('\n');
+
+function runHelperCli(args) {
+  const stdout = execFileSync(PYTHON, ['-X', 'utf8', HELPER, ...args], {
+    encoding: 'utf8',
+    timeout: 120000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, GLOSSARION_ROOT },
+  });
+  return { code: 0, json: JSON.parse(stdout) };
+}
+
+let workerProc = null;
+const workerQueue = [];
+let workerBuf = '';
+
+function startWorker() {
+  let workerStderr = '';
+  workerProc = spawn(PYTHON, ['-X', 'utf8', '-u', '-c', WORKER_SCRIPT], {
+    env: { ...process.env, GLOSSARION_ROOT },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  workerProc.stderr.setEncoding('utf8');
+  workerProc.stderr.on('data', (chunk) => { workerStderr += chunk; });
+  workerProc.stdout.setEncoding('utf8');
+  workerProc.stdout.on('data', (chunk) => {
+    workerBuf += chunk;
+    let idx;
+    while ((idx = workerBuf.indexOf('\n')) !== -1) {
+      const line = workerBuf.slice(0, idx).trim();
+      workerBuf = workerBuf.slice(idx + 1);
+      if (line && workerQueue.length) {
+        workerQueue.shift().resolve(JSON.parse(line));
+      }
     }
-    const stdout = String(err.stdout || '').trim();
-    return {
-      code: err.status ?? 1,
-      json: stdout ? JSON.parse(stdout) : null,
-      stderr: String(err.stderr || ''),
-    };
+  });
+  const failPending = (err) => {
+    while (workerQueue.length) workerQueue.shift().reject(err);
+  };
+  workerProc.on('error', failPending);
+  workerProc.on('exit', (code) => {
+    if (workerQueue.length) failPending(new Error(`worker exited (${code}): ${workerStderr}`));
+  });
+}
+
+function stopWorker() {
+  if (workerProc) {
+    workerProc.stdin.end();
+    workerProc.kill();
+    workerProc = null;
   }
+}
+
+async function runHelper(args, { allowFail = false } = {}) {
+  const res = await new Promise((resolve, reject) => {
+    workerQueue.push({ resolve, reject });
+    workerProc.stdin.write(JSON.stringify(args) + '\n');
+  });
+  if (res.code !== 0 && !allowFail) {
+    const stderr = String(res.stderr || '').trim();
+    throw new Error(`novel_trans failed (code ${res.code})${stderr ? `\n--- helper stderr ---\n${stderr}` : ''}`);
+  }
+  const stdout = String(res.stdout || '').trim();
+  return { code: res.code, json: stdout ? JSON.parse(stdout) : null, stderr: String(res.stderr || '') };
 }
 
 function makeParagraphs(prefix, count) {
@@ -66,9 +126,11 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
 
   before(() => {
     tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'novel-trans-test-'));
+    startWorker();
   });
 
   after(() => {
+    stopWorker();
     if (tmpRoot && fs.existsSync(tmpRoot)) {
       fs.rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
@@ -112,7 +174,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.match(yamlText, /-\s*codex/);
   });
 
-  test('Slice 1: init normalizes txt directory to EPUB, unpacks chapters, and status matches', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, () => {
+  test('Slice 1: init normalizes txt directory to EPUB, unpacks chapters, and status matches', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, async () => {
     const srcDir = path.join(tmpRoot, 'sample-novel-txt');
     const wsDir = path.join(tmpRoot, 'sample-novel-ws');
     fs.mkdirSync(srcDir, { recursive: true });
@@ -121,7 +183,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     fs.writeFileSync(path.join(srcDir, 'chapter-2.txt'), `Chapter 2: First Trial\n\n#2. First Trial\n\n${makeParagraphs('Old Man Xu watches the courtyard test', 4)}\n`, 'utf8');
     fs.writeFileSync(path.join(srcDir, 'chapter-3.txt'), `Chapter 3: Hidden Sword\n\n#3. Hidden Sword\n\n${makeParagraphs('Bai Ning draws the Frost Blade before Lin Feng in Blood Moon Valley', 4)}\n`, 'utf8');
 
-    const initRes = runHelper(['init', '--source', srcDir, '--workspace', wsDir]);
+    const initRes = runHelperCli(['init', '--source', srcDir, '--workspace', wsDir]);
     assert.equal(initRes.json.ok, true);
     assert.equal(initRes.json.total_chapters, 3);
     assert.deepEqual(initRes.json.pending, [1, 2, 3]);
@@ -130,14 +192,14 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.ok(fs.existsSync(path.join(wsDir, 'metadata.json')), 'metadata.json must be extracted');
     assert.ok(fs.existsSync(path.join(wsDir, '_agent_staging', 'source_chapters.json')), 'source_chapters.json must exist');
 
-    const statusRes = runHelper(['status', '--workspace', wsDir]);
+    const statusRes = await runHelper(['status', '--workspace', wsDir]);
     assert.equal(statusRes.json.ok, true);
     assert.equal(statusRes.json.total_chapters, 3);
     assert.deepEqual(statusRes.json.pending, [1, 2, 3]);
     assert.deepEqual(statusRes.json.completed, []);
   });
 
-  test('Slice 2: prep-glossary expands placeholders and merge-glossary dedups, records relations, cleans, and audits', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, () => {
+  test('Slice 2: prep-glossary expands placeholders and merge-glossary dedups, records relations, cleans, and audits', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, async () => {
     const wsDir = path.join(tmpRoot, 'sample-novel-ws');
     const promptPath = path.join(tmpRoot, 'glossary_extract_prompt.md');
     const glossaryPath = path.join(wsDir, 'Glossary', 'sample_glossary.csv');
@@ -163,7 +225,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       'utf8',
     );
 
-    const prepRes = runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
+    const prepRes = await runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
     assert.equal(prepRes.json.ok, true);
     assert.equal(prepRes.json.groups.length, 2);
     assert.deepEqual(prepRes.json.groups[0].chapters, [1, 2]);
@@ -198,7 +260,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       'utf8',
     );
 
-    const merge1 = runHelper([
+    const merge1 = await runHelper([
       'merge-glossary',
       '--workspace', wsDir,
       '--glossary', glossaryPath,
@@ -228,7 +290,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       ].join('\n'),
       'utf8',
     );
-    const merge2 = runHelper([
+    const merge2 = await runHelper([
       'merge-glossary',
       '--workspace', wsDir,
       '--glossary', glossaryPath,
@@ -246,7 +308,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       'type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations\ncharacter,Namgung,Nam Cung,Male,Bare compound surname,cultivator,translate,,\n',
       'utf8',
     );
-    const mergeHomonym = runHelper([
+    const mergeHomonym = await runHelper([
       'merge-glossary',
       '--workspace', wsDir,
       '--glossary', glossaryPath,
@@ -257,7 +319,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.ok(mergeHomonym.json.conflicts.some((c) => c.kind === 'broken_or_truncated_entry'));
 
     // Restore clean glossary and confirm prep-glossary skips already-extracted chapters 1 & 3
-    const mergeClean = runHelper([
+    const mergeClean = await runHelper([
       'merge-glossary',
       '--workspace', wsDir,
       '--glossary', glossaryPath,
@@ -265,15 +327,15 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       '--replace',
     ]);
     assert.equal(mergeClean.json.audit_passed, true);
-    const prepSkip = runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
+    const prepSkip = await runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
     assert.deepEqual(prepSkip.json.groups.flatMap((g) => g.chapters), [2]);
   });
 
-  test('Slice 3: prep-chapters builds worker blocks with compressed glossary, chapter-gated relations, and oversized split', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, () => {
+  test('Slice 3: prep-chapters builds worker blocks with compressed glossary, chapter-gated relations, and oversized split', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, async () => {
     const wsDir = path.join(tmpRoot, 'sample-novel-ws');
     const glossaryPath = path.join(wsDir, 'Glossary', 'sample_glossary.csv');
 
-    const prepRes = runHelper([
+    const prepRes = await runHelper([
       'prep-chapters',
       '--workspace', wsDir,
       '--glossary', glossaryPath,
@@ -295,7 +357,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.match(ch3Payload, /Frost Blade/);
     assert.match(ch3Payload, /master/, 'Ch.3 relation must be visible at Ch.3');
 
-    const splitRes = runHelper([
+    const splitRes = await runHelper([
       'prep-chapters',
       '--workspace', wsDir,
       '--glossary', glossaryPath,
@@ -308,7 +370,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.equal(ch2Item.parts.length, ch2Item.split_parts);
   });
 
-  test('Slice 4: commit gate rejects malformed drafts, strips fences, merges split chunks, backs up, and supports resume/playbooks', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, () => {
+  test('Slice 4: commit gate rejects malformed drafts, strips fences, merges split chunks, backs up, and supports resume/playbooks', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, async () => {
     const wsDir = path.join(tmpRoot, 'sample-novel-ws');
     const srcDir = path.join(tmpRoot, 'sample-novel-txt');
     const glossaryPath = path.join(wsDir, 'Glossary', 'sample_glossary.csv');
@@ -317,18 +379,12 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
 
     // 1. Rejections: <p> collapse, malformed HTML, ratio violation, CJK residue, broken ending punctuation
     fs.writeFileSync(draftPath, '<section><h1>Chương 1: Thức Tỉnh</h1><p>Tóm tắt ngắn.</section>', 'utf8');
-    const badP = runHelper(['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath], { allowFail: true });
+    const badP = await runHelper(['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath], { allowFail: true });
     assert.notEqual(badP.code, 0);
     assert.equal(badP.json.ok, false);
     assert.ok(badP.json.issues.some((i) => i.code === 'paragraph_count_mismatch'));
     assert.ok(badP.json.issues.some((i) => i.code === 'malformed_html'));
     assert.ok(!fs.existsSync(path.join(wsDir, 'response_chapter-001.html')), 'Rejected draft must not create canonical file');
-
-    const badCjk = runHelper(
-      ['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath],
-      { allowFail: true },
-    );
-    assert.equal(badCjk.json.ok, false);
 
     fs.writeFileSync(
       draftPath,
@@ -342,7 +398,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       ].join('\n'),
       'utf8',
     );
-    const badRes = runHelper(['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath], { allowFail: true });
+    const badRes = await runHelper(['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath], { allowFail: true });
     assert.equal(badRes.json.ok, false);
     assert.ok(badRes.json.issues.some((i) => i.code === 'foreign_script_residue'));
     assert.ok(badRes.json.issues.some((i) => i.code === 'broken_ending_punctuation'));
@@ -352,14 +408,14 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     const stubWsDir = path.join(tmpRoot, 'stub-ws');
     fs.mkdirSync(stubSrcDir, { recursive: true });
     fs.writeFileSync(path.join(stubSrcDir, 'chapter-1.txt'), `Chapter 1: Long\n\n#1. Long\n\n${makeParagraphs('Long narrative sentence for stub threshold check', 28)}\n`, 'utf8');
-    runHelper(['init', '--source', stubSrcDir, '--workspace', stubWsDir]);
+    await runHelper(['init', '--source', stubSrcDir, '--workspace', stubWsDir]);
     const stubDraft = path.join(stubWsDir, 'stub_draft.html');
     fs.writeFileSync(
       stubDraft,
       `<section><h1>Chương 1: Dài</h1>\n${Array.from({ length: 28 }, (_, i) => `<p>Đoạn ${i + 1} ngắn.</p>`).join('\n')}\n</section>`,
       'utf8',
     );
-    const badStub = runHelper(['commit', '--workspace', stubWsDir, '--chapter', '1', '--draft', stubDraft], { allowFail: true });
+    const badStub = await runHelper(['commit', '--workspace', stubWsDir, '--chapter', '1', '--draft', stubDraft], { allowFail: true });
     assert.equal(badStub.json.ok, false);
     assert.ok(badStub.json.issues.some((i) => i.code === 'stub_chapter'));
 
@@ -376,7 +432,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       '```',
     ].join('\n');
     fs.writeFileSync(draftPath, goodCh1, 'utf8');
-    const okCh1 = runHelper(['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath, '--model', 'test-agent']);
+    const okCh1 = await runHelper(['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath, '--model', 'test-agent']);
     assert.equal(okCh1.json.ok, true);
     assert.equal(okCh1.json.chapter, 1);
     assert.match(okCh1.json.carryover, /thử thách đầu tiên/);
@@ -392,7 +448,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.equal(prog.chapters['1'].model_name, 'test-agent');
 
     // 3. Resume skips Ch.1 and injects Ch.1 carryover into Ch.2
-    const resumePrep = runHelper(['prep-chapters', '--workspace', wsDir, '--glossary', glossaryPath, '--block-size', '2']);
+    const resumePrep = await runHelper(['prep-chapters', '--workspace', wsDir, '--glossary', glossaryPath, '--block-size', '2']);
     assert.deepEqual(
       resumePrep.json.blocks.flatMap((b) => b.chapters.map((c) => c.actual_num)),
       [2, 3],
@@ -414,28 +470,28 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       '<html><body><p>Từ Lão quan sát khí tức ổn định tỏa ra từ thiếu niên áo xám.</p><p>Từ Lão quan sát hồi lâu rồi khẽ gật đầu hài lòng.</p></body></html>',
       'utf8',
     );
-    const okCh2 = runHelper(['commit', '--workspace', wsDir, '--chapter', '2', '--draft-parts', `${part1},${part2}`]);
+    const okCh2 = await runHelper(['commit', '--workspace', wsDir, '--chapter', '2', '--draft-parts', `${part1},${part2}`]);
     assert.equal(okCh2.json.ok, true);
     assert.match(fs.readFileSync(path.join(wsDir, okCh2.json.output_file), 'utf8'), /gật đầu hài lòng/);
 
     // 5. Retranslation overwrite creates backup in _retranslate_backup/
-    const okCh1Retry = runHelper(['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath]);
+    const okCh1Retry = await runHelper(['commit', '--workspace', wsDir, '--chapter', '1', '--draft', draftPath]);
     assert.equal(okCh1Retry.json.ok, true);
     assert.ok(okCh1Retry.json.backup_path && fs.existsSync(okCh1Retry.json.backup_path));
     assert.match(okCh1Retry.json.backup_path, /_retranslate_backup/);
 
     // 6. Force-retranslate range targets only Ch.2, ongoing Ch.4 preserves Ch.1-2
-    const forcePrep = runHelper(['prep-chapters', '--workspace', wsDir, '--glossary', glossaryPath, '--range', '2', '--force-retranslate']);
+    const forcePrep = await runHelper(['prep-chapters', '--workspace', wsDir, '--glossary', glossaryPath, '--range', '2', '--force-retranslate']);
     assert.deepEqual(forcePrep.json.blocks.flatMap((b) => b.chapters.map((c) => c.actual_num)), [2]);
 
     fs.writeFileSync(path.join(srcDir, 'chapter-4.txt'), `Chapter 4: Quiet Night\n\n#4. Quiet Night\n\n${makeParagraphs('Feng-er meditates beneath the ancient pine tree', 4)}\n`, 'utf8');
-    const ongoingInit = runHelper(['init', '--source', srcDir, '--workspace', wsDir]);
+    const ongoingInit = await runHelper(['init', '--source', srcDir, '--workspace', wsDir]);
     assert.equal(ongoingInit.json.total_chapters, 4);
     assert.deepEqual(ongoingInit.json.completed, [1, 2]);
     assert.deepEqual(ongoingInit.json.pending, [3, 4]);
   });
 
-  test('Slice 5: commit-headers, 0-token qa, build, and real glossarion CLI interop', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, () => {
+  test('Slice 5: commit-headers, 0-token qa, build, and real glossarion CLI interop', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, async () => {
     const wsDir = path.join(tmpRoot, 'sample-novel-ws');
     const glossaryPath = path.join(wsDir, 'Glossary', 'sample_glossary.csv');
     const manifest = JSON.parse(fs.readFileSync(path.join(wsDir, '_agent_staging', 'source_chapters.json'), 'utf8'));
@@ -454,7 +510,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       ].join('\n'),
       'utf8',
     );
-    assert.equal(runHelper(['commit', '--workspace', wsDir, '--chapter', '3', '--draft', ch3Draft]).json.ok, true);
+    assert.equal((await runHelper(['commit', '--workspace', wsDir, '--chapter', '3', '--draft', ch3Draft])).json.ok, true);
 
     const ch4Draft = path.join(wsDir, '_agent_staging', 'drafts', 'ch_004.html');
     fs.writeFileSync(
@@ -469,7 +525,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       ].join('\n'),
       'utf8',
     );
-    assert.equal(runHelper(['commit', '--workspace', wsDir, '--chapter', '4', '--draft', ch4Draft]).json.ok, true);
+    assert.equal((await runHelper(['commit', '--workspace', wsDir, '--chapter', '4', '--draft', ch4Draft])).json.ok, true);
 
     // 1. commit-headers + metadata
     const headersJson = path.join(wsDir, '_agent_staging', 'headers.json');
@@ -483,7 +539,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
       }),
       'utf8',
     );
-    const hdrRes = runHelper([
+    const hdrRes = await runHelper([
       'commit-headers',
       '--workspace', wsDir,
       '--headers', headersJson,
@@ -503,7 +559,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     const ch4OutPath = path.join(wsDir, 'response_chapter-004.html');
     const cleanCh4Html = fs.readFileSync(ch4OutPath, 'utf8');
     fs.writeFileSync(ch4OutPath, cleanCh4Html.replace('<p>', '<p>**LEAKED MARKDOWN** '), 'utf8');
-    const qaBad = runHelper([
+    const qaBad = await runHelper([
       'qa',
       '--workspace', wsDir,
       '--source', manifest.epub_path,
@@ -514,7 +570,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.ok(qaBad.json.flagged_chapters.includes(4));
     fs.writeFileSync(ch4OutPath, cleanCh4Html, 'utf8');
 
-    const qaRes = runHelper([
+    const qaRes = await runHelper([
       'qa',
       '--workspace', wsDir,
       '--source', manifest.epub_path,
@@ -533,7 +589,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.equal(realQa.total_issues ?? 0, 0);
 
     // 3. 0-token build (EPUB + chapter-<N>.txt) & standalone --txt-only
-    const buildRes = runHelper(['build', '--workspace', wsDir]);
+    const buildRes = await runHelper(['build', '--workspace', wsDir]);
     assert.equal(buildRes.json.ok, true);
     assert.ok(fs.existsSync(buildRes.json.epub_path), 'Compiled EPUB must exist');
     assert.ok(fs.existsSync(path.join(wsDir, 'chapter-1.txt')));
@@ -541,36 +597,51 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.match(fs.readFileSync(path.join(wsDir, 'chapter-3.txt'), 'utf8'), /Hàn Băng Đao/);
 
     const txtOnlyDir = path.join(tmpRoot, 'txt-only-out');
-    const txtOnlyRes = runHelper(['build', '--workspace', wsDir, '--txt-only', '--txt-dir', txtOnlyDir]);
+    const txtOnlyRes = await runHelper(['build', '--workspace', wsDir, '--txt-only', '--txt-dir', txtOnlyDir]);
     assert.equal(txtOnlyRes.json.ok, true);
     assert.equal(txtOnlyRes.json.txt_count, 4);
     assert.ok(fs.existsSync(path.join(txtOnlyDir, 'chapter-1.txt')));
   });
 
-  test('Slice 6: default Canon Glossary path and glossary_progress.json align with glossarion novel status', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, () => {
+  test('Slice 6: default Canon Glossary path and glossary_progress.json align with glossarion novel status', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, async () => {
     const alignTxtDir = path.join(tmpRoot, 'align-txt');
     fs.mkdirSync(alignTxtDir, { recursive: true });
     for (let i = 1; i <= 3; i += 1) {
       fs.writeFileSync(path.join(alignTxtDir, `chapter-${i}.txt`), `Chapter ${i}: Test\n\nLin Feng drew the Frost Blade.\n`, 'utf8');
     }
     const wsDir = path.join(tmpRoot, 'align-txt');
-    const initRes = runHelper(['init', '--source', alignTxtDir, '--workspace', wsDir]);
+    const initRes = await runHelper(['init', '--source', alignTxtDir, '--workspace', wsDir]);
     assert.equal(initRes.json.ok, true);
 
     const promptPath = path.join(tmpRoot, 'align_glossary_prompt.md');
     fs.writeFileSync(promptPath, 'ROLE\nExtract {language}.\n{entries}\n{fields}\n{gender_instruction}\nDo not output anything except the CSV.\n', 'utf8');
 
-    const prepRes = runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
+    const prepRes = await runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
     assert.equal(prepRes.json.ok, true);
     assert.equal(prepRes.json.groups.length, 2);
 
     const g1 = prepRes.json.groups[0].output_csv_path;
     const g2 = prepRes.json.groups[1].output_csv_path;
-    fs.writeFileSync(g1, 'type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations\ncharacter,Lin Feng,Lâm Phong,Male,Hero,cultivator,translate,,\n', 'utf8');
-    fs.writeFileSync(g2, 'type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations\nitems,Frost Blade,Hàn Băng Đao,,Weapon,weapon,translate,,\n', 'utf8');
+    fs.writeFileSync(
+      g1,
+      'type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations\n' +
+      'character,Lin Feng,Lâm Phong,Male,Hero,cultivator,translate,,\n' +
+      'character,Kim Seo-hyeon,Kim Seo-hyeon,Male,MC,climber,preserve_en,,\n',
+      'utf8',
+    );
+    fs.writeFileSync(
+      g2,
+      'type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations\n' +
+      'items,Frost Blade,Hàn Băng Đao,,Weapon,weapon,translate,,\n' +
+      'character,Seo-hyeon,Seo Hyeon,Male,Short,climber,preserve_en,,\n',
+      'utf8',
+    );
 
-    const mergeRes = runHelper(['merge-glossary', '--workspace', wsDir, '--inputs', `${g1}:1,${g2}:3`]);
+    const mergeRes = await runHelper(['merge-glossary', '--workspace', wsDir, '--from-staging']);
     assert.equal(mergeRes.json.ok, true);
+    const gText = fs.readFileSync(mergeRes.json.glossary_path, 'utf8');
+    assert.match(gText, /\* Kim Seo-hyeon = Kim Seo-hyeon/, 'preserve_en hyphenated character must not be dropped');
+    assert.match(gText, /\* Seo-hyeon = Seo-hyeon/, 'preserve_en space variant must normalize to hyphenated raw_name');
 
     const expectedGlossary = path.join(tmpRoot, 'Glossary', 'align-txt', 'align-txt_glossary.csv');
     const expectedTracker = path.join(tmpRoot, 'Glossary', 'align-txt', 'align-txt_relations_tracker.json');
@@ -586,7 +657,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.deepEqual(gp.completed, [0, 1, 2]);
     assert.equal(gp.chapter_count, 3);
 
-    const prepAgain = runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
+    const prepAgain = await runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
     assert.equal(prepAgain.json.groups.length, 0);
 
     const statusOut = execFileSync(

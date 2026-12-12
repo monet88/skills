@@ -527,16 +527,42 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
         tracker_path = Path(rt.tracker_path_for_glossary(str(glossary_path)))
         tracker = {} if args.replace else rt.load_tracker(str(tracker_path))
 
-        for spec in [s.strip() for s in str(args.inputs).split(",") if s.strip()]:
-            if ":" in spec and not Path(spec).is_file() and spec.rsplit(":", 1)[1].isdigit():
-                p_str, ch_str = spec.rsplit(":", 1)
-                frag_path = Path(p_str).resolve()
-                ch_num = int(ch_str)
-            else:
-                frag_path = Path(spec).resolve()
-                m = re.search(r"(\d+)", frag_path.stem)
-                ch_num = int(m.group(1)) if m else 1
-            group_chs = groups_manifest.get(str(frag_path.resolve())) or groups_manifest.get(frag_path.name) or [ch_num]
+        input_specs: list[tuple[Path, int, list[int]]] = []
+        if getattr(args, "from_staging", False):
+            if not gm_path.is_file() or not groups_manifest:
+                raise FileNotFoundError(f"Staging manifest not found or empty: {gm_path}")
+            staged_items: dict[Path, list[int]] = {}
+            for k_str, chs in groups_manifest.items():
+                if not isinstance(chs, list) or not chs:
+                    continue
+                cand = Path(k_str)
+                if not cand.is_absolute():
+                    cand = gm_path.parent / cand
+                resolved = cand.resolve()
+                if resolved.is_file():
+                    staged_items[resolved] = [int(c) for c in chs]
+            if not staged_items:
+                raise FileNotFoundError(f"No staged glossary CSV files found for {gm_path}")
+            for frag_path, group_chs in sorted(staged_items.items(), key=lambda kv: min(kv[1])):
+                input_specs.append((frag_path, min(group_chs), group_chs))
+
+        if args.inputs:
+            for spec in [s.strip() for s in str(args.inputs).split(",") if s.strip()]:
+                if ":" in spec and not Path(spec).is_file() and spec.rsplit(":", 1)[1].isdigit():
+                    p_str, ch_str = spec.rsplit(":", 1)
+                    frag_path = Path(p_str).resolve()
+                    ch_num = int(ch_str)
+                else:
+                    frag_path = Path(spec).resolve()
+                    m = re.search(r"(\d+)", frag_path.stem)
+                    ch_num = int(m.group(1)) if m else 1
+                group_chs = groups_manifest.get(str(frag_path.resolve())) or groups_manifest.get(frag_path.name) or [ch_num]
+                input_specs.append((frag_path, ch_num, [int(c) for c in group_chs]))
+
+        if not input_specs:
+            raise ValueError("Provide --inputs or --from-staging.")
+
+        for frag_path, ch_num, group_chs in input_specs:
             extracted_nums.update(int(c) for c in group_chs)
             rows = _parse_worker_glossary_file(frag_path)
             if rows:
@@ -553,6 +579,26 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
             all_entries.extend(rows)
 
         rt.write_tracker(str(tracker_path), tracker)
+
+        # Normalize hyphen-vs-space Romaja drift on character entries (e.g. Kim Seo-hyeon vs Kim Seo Hyeon)
+        def _norm_hs(s: str) -> str:
+            return re.sub(r"[-\u2010\u2011\u2012\u2013\s]+", " ", s.lower()).strip()
+
+        hyphen_preferred: set[tuple[str, str]] = set()
+        for row in all_entries:
+            tk = str(row.get("type", "terms")).strip().lower()
+            rr = str(row.get("raw_name", "")).strip()
+            rt_name = str(row.get("translated_name", "")).strip()
+            if tk.startswith("char") and "-" in rr and rt_name == rr:
+                hyphen_preferred.add((tk, rr.lower()))
+        for row in all_entries:
+            tk = str(row.get("type", "terms")).strip().lower()
+            rr = str(row.get("raw_name", "")).strip()
+            rt_name = str(row.get("translated_name", "")).strip()
+            tmode = str(row.get("translation_mode", "")).strip().lower()
+            if tk.startswith("char") and "-" in rr and rt_name != rr and _norm_hs(rt_name) == _norm_hs(rr):
+                if tmode in ("preserve_en", "preserve") or (tk, rr.lower()) in hyphen_preferred:
+                    row["translated_name"] = rr
 
         # Detect cross-fragment same_raw_diff_translated before dedup drops later rows
         seen_raw: dict[tuple[str, str], str] = {}
@@ -574,12 +620,20 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
             else:
                 seen_raw[key] = r_trans
 
-        deduped = eg.skip_duplicate_entries(
-            all_entries,
-            dry_run=False,
-            output_dir=str(workspace),
-            glossary_path=str(glossary_path),
-        )
+        prev_skip_identical = os.environ.get("GLOSSARY_SKIP_IDENTICAL_ENTRIES")
+        os.environ["GLOSSARY_SKIP_IDENTICAL_ENTRIES"] = "0"
+        try:
+            deduped = eg.skip_duplicate_entries(
+                all_entries,
+                dry_run=False,
+                output_dir=str(workspace),
+                glossary_path=str(glossary_path),
+            )
+        finally:
+            if prev_skip_identical is None:
+                os.environ.pop("GLOSSARY_SKIP_IDENTICAL_ENTRIES", None)
+            else:
+                os.environ["GLOSSARY_SKIP_IDENTICAL_ENTRIES"] = prev_skip_identical
         reserved = {"type", "raw_name", "translated_name", "gender", "relations"}
         custom_fields = ["description", "subtype", "translation_mode", "aliases"]
         for row in deduped:
@@ -1209,7 +1263,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_mg = sub.add_parser("merge-glossary", help="Merge, deduplicate, record relations, clean, and audit glossary")
     p_mg.add_argument("--workspace", required=True, help="Translation Workspace directory")
-    p_mg.add_argument("--inputs", required=True, help="Comma-separated CSV paths (optional :chapter_num suffix)")
+    p_mg.add_argument("--inputs", required=False, default=None, help="Comma-separated CSV paths (optional :chapter_num suffix)")
+    p_mg.add_argument("--from-staging", action="store_true", help="Auto-load staged group CSVs from _agent_staging/glossary_groups/groups_manifest.json")
     p_mg.add_argument("--glossary", help="Target Canon Glossary path")
     p_mg.add_argument("--replace", action="store_true", help="Rebuild glossary instead of appending to existing")
     p_mg.set_defaults(func=cmd_merge_glossary)

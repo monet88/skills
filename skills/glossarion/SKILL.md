@@ -38,8 +38,9 @@ glossarion --json config test-keys -c D:\Novel-Translate\config-free.json --inst
 ## 3. Safe Read & QA Checks
 
 - `glossarion --json glossary audit -i <glossary.csv> --fail-on-conflicts` — catch alias/romanization/truncation conflicts before translating.
-- `glossarion --json qa names -s <novel.epub> -t <translated_dir> --fail-on-issues` — fast check for missing glossary names, untranslated chapter headings, markdown leaks, and `<2KB` stub chapters.
-- `glossarion --json qa scan -s <novel.epub> -t <translated_dir> --mode quick` — skips LLM `ai_truncation` by default in `quick` mode (pass `--ai-truncation` to enable). See QA Scan Mode Selection below.
+- `glossarion --json qa names -s <novel.epub> -t <translated_dir> --fail-on-issues` — fast check for missing glossary names, untranslated chapter headings, markdown leaks, and `<2KB` stub chapters (hyphen-vs-space Romaja variants are reported separately in `formatting_variant_findings`).
+- `glossarion --json qa fix -t <translated_dir> [-s <novel.epub>] [--auto-retranslate]` — deterministically fixes `Chapter N:` -> `Chương N:` headings, strips leaked `Split Marker` lines, and detects/retries merged-batch chapters.
+- `glossarion --json qa scan -s <novel.epub> -t <translated_dir> --mode quick` — skips LLM `ai_truncation` by default in `quick` mode and on `novel translate` (pass `--ai-truncation` to enable). See QA Scan Mode Selection below.
 
 ### QA Scan Mode Selection & Token Cost
 
