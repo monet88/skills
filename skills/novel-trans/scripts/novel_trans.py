@@ -1006,16 +1006,24 @@ def cmd_qa(args: argparse.Namespace) -> int:
             "output_language": "Vietnamese",
             "qa_scanner_settings": dict(safe_qa_settings),
         }
-        scan_res = qa_scan_runtime.run_qa_scan_path(
-            str(workspace),
-            log=lambda msg: sys.stderr.write(f"{msg}\n"),
-            mode=mode_map.get(args.mode, "quick-scan"),
-            qa_settings=safe_qa_settings,
-            epub_path=source_path,
-            progress_path=str(workspace / "translation_progress.json"),
-            owner=None,
-            config=safe_cfg,
-        )
+        old_output_lang = os.environ.get("OUTPUT_LANGUAGE")
+        os.environ["OUTPUT_LANGUAGE"] = "Vietnamese"
+        try:
+            scan_res = qa_scan_runtime.run_qa_scan_path(
+                str(workspace),
+                log=lambda msg: sys.stderr.write(f"{msg}\n"),
+                mode=mode_map.get(args.mode, "quick-scan"),
+                qa_settings=safe_qa_settings,
+                epub_path=source_path,
+                progress_path=str(workspace / "translation_progress.json"),
+                owner=None,
+                config=safe_cfg,
+            )
+        finally:
+            if old_output_lang is None:
+                os.environ.pop("OUTPUT_LANGUAGE", None)
+            else:
+                os.environ["OUTPUT_LANGUAGE"] = old_output_lang
 
     flagged: set[int] = set()
     for item in names_res.get("missing_name_findings") or []:
