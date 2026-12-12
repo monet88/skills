@@ -76,24 +76,27 @@ python -X utf8 scripts/novel_trans.py commit --workspace <ws> --chapter <N> --dr
 - On pass: backs up any prior file to `_retranslate_backup/`, writes `response_*.html` atomically, updates `translation_progress.json` (`v2.1`), and returns `carryover`.
 - *Done when*: every chapter in the chunk returns `ok: true` from `commit`.
 
-## 7. Zero-Token QA, Repair & Book Compilation (`qa` / `commit-headers` / `build`)
+## 7. Zero-Token QA, Repair, MQM Spot-Check & Book Compilation (`qa` / `commit-headers` / `build`)
 
 1. Run strictly zero-token QA (`check_ai_truncation_detection` forced off):
    ```bash
    python -X utf8 scripts/novel_trans.py qa --workspace <ws> --source <epub> --glossary <glossary> --mode quick
    ```
 2. Route only `flagged_chapters` to a fixer worker for targeted repair or single-chapter retranslation (`prep-chapters --range <N> --force-retranslate` → `commit`), then re-run `qa` until `flagged_chapters` is empty.
-3. Translate chapter headers and book metadata in-session into `headers.json`, then commit and build zero-token:
+3. **MQM Spot-Check & Mandatory Post-Polish Re-Audit**:
+   - Sample 2–3 chapters per **Translation Chunk** (and the **Style Anchor**) and score on **Accuracy 35% / Fluency 25% / Style 20% / Cultural Fit 12% / Consistency 8%** (`>= 85` pass, `60–84` targeted prose polish, `< 60` retranslate), pairing factual accuracy with a blind-read Vietnamese naturalness check.
+   - After ANY prose or style edit on an already-translated chapter, pass the revised draft back through the **Commit Gate** (`commit`) **and re-run `qa`** before compiling—prose polish commonly replaces a locked **Canon Glossary** name with a "smoother" synonym or introduces punctuation drift.
+4. Translate chapter headers and book metadata in-session into `headers.json`, then commit and build zero-token:
    ```bash
    python -X utf8 scripts/novel_trans.py commit-headers --workspace <ws> --headers <headers.json> --title "<VN Title>" --author "<Author>"
    python -X utf8 scripts/novel_trans.py build --workspace <ws>
    ```
-4. Stop inside the **Translation Workspace** with `<Title>.epub` and `chapter-<N>.txt` ready. Never auto-upload unless explicitly requested.
+5. Stop inside the **Translation Workspace** with `<Title>.epub` and `chapter-<N>.txt` ready. Never auto-upload unless explicitly requested.
 
 ## Playbooks (v1)
 
-- **New translation (`1..N`)**: `init` → `novel-prompt` → `prep-glossary`/`merge-glossary` → **Style Anchor** → chunked `prep-chapters` + `commit` → `qa` → `commit-headers` + `build`.
+- **New translation (`1..N`)**: `init` → `novel-prompt` → `prep-glossary`/`merge-glossary` → **Style Anchor** → chunked `prep-chapters` + `commit` → `qa` → MQM spot-check (re-run `commit` + `qa` after any polish) → `commit-headers` + `build`.
 - **Ongoing update (`(N+1)..M`)**: run `init` on updated source, extract/merge only `--range <N+1>-<M>` (appending to existing **Canon Glossary** without `--replace`), translate new pending chapters, `qa`, `commit-headers`, `build`.
 - **Gap-fill / failed retranslation (`-r`)**: run `prep-chapters --range <list> --force-retranslate` → `commit` → `qa` → `build`.
 - **Resume existing Glossarion workspace**: run `init` on the existing workspace to continue from the exact next pending chapter (`status`).
-- **Rare cases (rough VI→VI polish / mid-book source-language switch)**: coordinate **Prompt Pack** updates with `novel-prompt` first, then run targeted `-r` translation through the same **Commit Gate**.
+- **Rare cases (rough VI→VI polish / mid-book source-language switch)**: coordinate **Prompt Pack** updates with `novel-prompt` first, then run targeted `-r` translation through the **Commit Gate** followed by a mandatory `qa` re-audit.
