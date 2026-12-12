@@ -16,4 +16,6 @@ npx skills@latest add monet88/skills
 - **Research Materials**: The `.upstream` directory is strictly for local research/reference and must never be committed.
 - **Preparation**: Agents must read this `AGENTS.md` before performing repository work.
 - **No Direct Vendoring**: Do not vendor upstream skills directly into the repository unless an explicit design decision says so.
-- **Package Validation**: Always validate skill packages and metadata before claiming task completion.
+- **Package Validation**: Always run `npm run check` (frontmatter, Python/JS syntax, `GLOSSARY.md` avoid-terms) and `npm test` before claiming task completion.
+- **Domain Docs**: Check `<skill-dir>/GLOSSARY.md` and `<skill-dir>/docs/adr/` (when present) before modifying a skill.
+- **Universal Global Path**: `npx skills@latest add monet88/skills -s <name> -g -y` installs to `~/.agents/skills`, which Antigravity, Claude Code, Codex, and OMP read natively (no per-agent junctions needed).

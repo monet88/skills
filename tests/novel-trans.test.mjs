@@ -38,11 +38,16 @@ function runHelper(args, { allowFail = false } = {}) {
     const stdout = execFileSync(PYTHON, ['-X', 'utf8', HELPER, ...args], {
       encoding: 'utf8',
       timeout: 120000,
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', GLOSSARION_ROOT },
     });
     return { code: 0, json: JSON.parse(stdout) };
   } catch (err) {
-    if (!allowFail) throw err;
+    if (!allowFail) {
+      const stderr = String(err.stderr || '').trim();
+      if (stderr) err.message = `${err.message}\n--- helper stderr ---\n${stderr}`;
+      throw err;
+    }
     const stdout = String(err.stdout || '').trim();
     return {
       code: err.status ?? 1,
@@ -522,7 +527,7 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     const realQaOut = execFileSync(
       'glossarion',
       ['--json', 'qa', 'names', '-s', manifest.epub_path, '-t', wsDir, '-g', glossaryPath, '--fail-on-issues'],
-      { encoding: 'utf8', timeout: 60000 },
+      { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     const realQa = JSON.parse(realQaOut);
     assert.equal(realQa.total_issues ?? 0, 0);
