@@ -37,8 +37,9 @@ python -X utf8 scripts/novel_trans.py init --source <epub_or_txt_dir> --workspac
 2. Fan out parallel native subagents across groups to produce raw CSV fragments (`type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations`).
 3. Merge, deduplicate, record **Relations Ledger**, clean bare honorifics, and audit:
    ```bash
-   python -X utf8 scripts/novel_trans.py merge-glossary --workspace <ws> --inputs <csv1:start_ch,csv2:start_ch> --glossary <ws>/Glossary/<slug>_glossary.csv
+   python -X utf8 scripts/novel_trans.py merge-glossary --workspace <ws> --inputs <csv1:start_ch,csv2:start_ch>
    ```
+   Omitting `--glossary` writes directly to `<base>/Glossary/<slug>/<slug>_glossary.csv` alongside `*_relations_tracker.json` and `*_glossary_progress.json` so `glossarion` CLI and `glossarion novel status` recognize it automatically.
 4. If `audit_passed` is `false`, resolve every listed conflict in the **Canon Glossary** and re-run `merge-glossary` (or `glossarion --json glossary audit -i <glossary> --fail-on-conflicts`).
 - *Done when*: `merge-glossary` returns `audit_passed: true`.
 

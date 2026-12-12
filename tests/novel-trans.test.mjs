@@ -546,4 +546,57 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.equal(txtOnlyRes.json.txt_count, 4);
     assert.ok(fs.existsSync(path.join(txtOnlyDir, 'chapter-1.txt')));
   });
+
+  test('Slice 6: default Canon Glossary path and glossary_progress.json align with glossarion novel status', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, () => {
+    const alignTxtDir = path.join(tmpRoot, 'align-txt');
+    fs.mkdirSync(alignTxtDir, { recursive: true });
+    for (let i = 1; i <= 3; i += 1) {
+      fs.writeFileSync(path.join(alignTxtDir, `chapter-${i}.txt`), `Chapter ${i}: Test\n\nLin Feng drew the Frost Blade.\n`, 'utf8');
+    }
+    const wsDir = path.join(tmpRoot, 'align-txt');
+    const initRes = runHelper(['init', '--source', alignTxtDir, '--workspace', wsDir]);
+    assert.equal(initRes.json.ok, true);
+
+    const promptPath = path.join(tmpRoot, 'align_glossary_prompt.md');
+    fs.writeFileSync(promptPath, 'ROLE\nExtract {language}.\n{entries}\n{fields}\n{gender_instruction}\nDo not output anything except the CSV.\n', 'utf8');
+
+    const prepRes = runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
+    assert.equal(prepRes.json.ok, true);
+    assert.equal(prepRes.json.groups.length, 2);
+
+    const g1 = prepRes.json.groups[0].output_csv_path;
+    const g2 = prepRes.json.groups[1].output_csv_path;
+    fs.writeFileSync(g1, 'type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations\ncharacter,Lin Feng,Lâm Phong,Male,Hero,cultivator,translate,,\n', 'utf8');
+    fs.writeFileSync(g2, 'type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations\nitems,Frost Blade,Hàn Băng Đao,,Weapon,weapon,translate,,\n', 'utf8');
+
+    const mergeRes = runHelper(['merge-glossary', '--workspace', wsDir, '--inputs', `${g1}:1,${g2}:3`]);
+    assert.equal(mergeRes.json.ok, true);
+
+    const expectedGlossary = path.join(tmpRoot, 'Glossary', 'align-txt', 'align-txt_glossary.csv');
+    const expectedTracker = path.join(tmpRoot, 'Glossary', 'align-txt', 'align-txt_relations_tracker.json');
+    const expectedProg = path.join(tmpRoot, 'Glossary', 'align-txt', 'align-txt_glossary_progress.json');
+    assert.equal(mergeRes.json.glossary_path, expectedGlossary);
+    assert.equal(mergeRes.json.relations_tracker_path, expectedTracker);
+    assert.equal(mergeRes.json.glossary_progress_path, expectedProg);
+    assert.ok(fs.existsSync(expectedGlossary));
+    assert.ok(fs.existsSync(expectedTracker));
+    assert.ok(fs.existsSync(expectedProg));
+
+    const gp = JSON.parse(fs.readFileSync(expectedProg, 'utf8'));
+    assert.deepEqual(gp.completed, [0, 1, 2]);
+    assert.equal(gp.chapter_count, 3);
+
+    const prepAgain = runHelper(['prep-glossary', '--workspace', wsDir, '--prompt-file', promptPath, '--group-size', '2']);
+    assert.equal(prepAgain.json.groups.length, 0);
+
+    const statusOut = execFileSync(
+      'glossarion',
+      ['--json', 'novel', 'status', '-i', initRes.json.epub_path, '-o', tmpRoot],
+      { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    const st = JSON.parse(statusOut);
+    assert.equal(st.glossary.glossary_csv, expectedGlossary);
+    assert.equal(st.glossary.completed_chapters, 3);
+    assert.equal(st.glossary.total_chapters, 3);
+  });
 });

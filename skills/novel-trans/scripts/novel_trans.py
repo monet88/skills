@@ -378,7 +378,25 @@ def _load_manifest_or_fail(workspace: Path) -> dict[str, Any]:
 
 
 def _default_glossary_path(workspace: Path) -> Path:
-    return workspace / "Glossary" / f"{workspace.name}_glossary.csv"
+    return workspace.parent / "Glossary" / workspace.name / f"{workspace.name}_glossary.csv"
+
+
+def _resolve_existing_glossary_path(workspace: Path, explicit: str | None) -> Path:
+    if explicit:
+        return Path(explicit).resolve()
+    canonical = _default_glossary_path(workspace)
+    if canonical.is_file():
+        return canonical
+    legacy = workspace / "Glossary" / f"{workspace.name}_glossary.csv"
+    if legacy.is_file():
+        return legacy
+    return canonical
+
+
+def _glossary_progress_path(glossary_path: Path) -> Path:
+    stem = glossary_path.stem
+    base = stem[: -len("_glossary")] if stem.endswith("_glossary") else stem
+    return glossary_path.parent / f"{base}_glossary_progress.json"
 
 
 def cmd_prep_glossary(args: argparse.Namespace) -> int:
@@ -393,6 +411,14 @@ def cmd_prep_glossary(args: argparse.Namespace) -> int:
             already_extracted = {int(n) for n in json.loads(extracted_marker.read_text(encoding="utf-8"))}
         except Exception:
             already_extracted = set()
+    if not args.force:
+        gp_path = _glossary_progress_path(_resolve_existing_glossary_path(workspace, None))
+        if gp_path.is_file():
+            try:
+                gp = json.loads(gp_path.read_text(encoding="utf-8"))
+                already_extracted.update(int(idx) + 1 for idx in gp.get("completed", []))
+            except Exception:
+                pass
     if wanted is not None:
         chapters = [c for c in chapters if int(c["actual_num"]) in wanted]
     chapters = [c for c in chapters if int(c["actual_num"]) not in already_extracted]
@@ -432,6 +458,12 @@ def cmd_prep_glossary(args: argparse.Namespace) -> int:
             }
         )
 
+    manifest_map = {str(Path(g["output_csv_path"]).resolve()): g["chapters"] for g in groups}
+    for g in groups:
+        manifest_map[Path(g["output_csv_path"]).name] = g["chapters"]
+    if groups:
+        _atomic_write_json(out_dir / "groups_manifest.json", manifest_map)
+
     return _emit_json({"ok": True, "workspace": str(workspace), "groups": groups})
 
 
@@ -458,6 +490,7 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
     workspace = Path(args.workspace).resolve()
     glossary_path = Path(args.glossary).resolve() if args.glossary else _default_glossary_path(workspace)
     glossary_path.parent.mkdir(parents=True, exist_ok=True)
+    gloss_prog_path = _glossary_progress_path(glossary_path)
     extracted_marker = workspace / "_agent_staging" / "glossary_extracted.json"
     extracted_nums: set[int] = set()
     if not args.replace and extracted_marker.is_file():
@@ -465,6 +498,22 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
             extracted_nums = {int(n) for n in json.loads(extracted_marker.read_text(encoding="utf-8"))}
         except Exception:
             extracted_nums = set()
+    if not args.replace and gloss_prog_path.is_file():
+        try:
+            gp_prev = json.loads(gloss_prog_path.read_text(encoding="utf-8"))
+            extracted_nums.update(int(idx) + 1 for idx in gp_prev.get("completed", []))
+        except Exception:
+            pass
+
+    groups_manifest: dict[str, list[int]] = {}
+    gm_path = workspace / "_agent_staging" / "glossary_groups" / "groups_manifest.json"
+    if gm_path.is_file():
+        try:
+            loaded_gm = json.loads(gm_path.read_text(encoding="utf-8"))
+            if isinstance(loaded_gm, dict):
+                groups_manifest = loaded_gm
+        except Exception:
+            groups_manifest = {}
 
     with contextlib.redirect_stdout(sys.stderr):
         import extract_glossary_from_epub as eg  # type: ignore
@@ -487,7 +536,8 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
                 frag_path = Path(spec).resolve()
                 m = re.search(r"(\d+)", frag_path.stem)
                 ch_num = int(m.group(1)) if m else 1
-            extracted_nums.add(ch_num)
+            group_chs = groups_manifest.get(str(frag_path.resolve())) or groups_manifest.get(frag_path.name) or [ch_num]
+            extracted_nums.update(int(c) for c in group_chs)
             rows = _parse_worker_glossary_file(frag_path)
             if rows:
                 rt.record_relations(
@@ -561,11 +611,55 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
 
     _atomic_write_json(extracted_marker, sorted(extracted_nums))
 
+    try:
+        m_data = _load_manifest_or_fail(workspace)
+        total_chapters = int(m_data.get("total_chapters") or len(m_data.get("chapters", [])) or (max(extracted_nums) if extracted_nums else 0))
+    except Exception:
+        total_chapters = max(extracted_nums) if extracted_nums else 0
+
+    completed_zero = sorted({n - 1 for n in extracted_nums if n >= 1})
+    now_ts = time.time()
+    gp_chapters: dict[str, Any] = {}
+    if not args.replace and gloss_prog_path.is_file():
+        try:
+            loaded_gp = json.loads(gloss_prog_path.read_text(encoding="utf-8"))
+            if isinstance(loaded_gp.get("chapters"), dict):
+                gp_chapters = loaded_gp["chapters"]
+        except Exception:
+            gp_chapters = {}
+    for idx in completed_zero:
+        if str(idx) not in gp_chapters:
+            gp_chapters[str(idx)] = {
+                "chapter_index": idx,
+                "actual_num": idx + 1,
+                "chapter_num": idx + 1,
+                "status": "completed",
+                "last_updated": now_ts,
+                "model_name": "novel-trans-agent",
+            }
+    gp_payload = {
+        "book_title_present": False,
+        "book_title": workspace.name.replace("-", " ").title(),
+        "chapters": gp_chapters,
+        "completed": completed_zero,
+        "skipped": [],
+        "failed": [],
+        "merged_indices": [],
+        "chapter_count": total_chapters,
+        "glossary_output_file": str(glossary_path),
+        "progress_schema_version": "2.2",
+        "indexing": "chapter_index_zero_based",
+        "qa_issues_found": {},
+        "in_progress": [],
+    }
+    _atomic_write_json(gloss_prog_path, gp_payload)
+
     return _emit_json(
         {
             "ok": True,
             "glossary_path": str(glossary_path),
             "relations_tracker_path": str(tracker_path),
+            "glossary_progress_path": str(gloss_prog_path),
             "total_entries": clean_res.get("kept_count", len(deduped)),
             "removed_honorifics": clean_res.get("removed_count", 0),
             "audit_passed": len(conflicts) == 0,
@@ -606,7 +700,7 @@ def cmd_prep_chapters(args: argparse.Namespace) -> int:
     chunk_size = max(1, int(args.chunk_size))
     selected = selected[:chunk_size]
 
-    glossary_path = Path(args.glossary).resolve() if args.glossary else _default_glossary_path(workspace)
+    glossary_path = _resolve_existing_glossary_path(workspace, args.glossary)
     glossary_text = glossary_path.read_text(encoding="utf-8") if glossary_path.is_file() else ""
 
     payload_dir = workspace / "_agent_staging" / "chapter_payloads"
@@ -986,11 +1080,8 @@ def cmd_qa(args: argparse.Namespace) -> int:
     workspace = Path(args.workspace).resolve()
     manifest = _load_manifest_or_fail(workspace)
     source_path = str(Path(args.source).resolve()) if args.source else str(manifest["epub_path"])
-    glossary_path = str(Path(args.glossary).resolve()) if args.glossary else None
-    if glossary_path is None:
-        default_g = _default_glossary_path(workspace)
-        if default_g.is_file():
-            glossary_path = str(default_g)
+    resolved_g = _resolve_existing_glossary_path(workspace, args.glossary)
+    glossary_path = str(resolved_g) if (args.glossary or resolved_g.is_file()) else None
 
     with contextlib.redirect_stdout(sys.stderr):
         from cli_anything.glossarion import backend  # type: ignore
