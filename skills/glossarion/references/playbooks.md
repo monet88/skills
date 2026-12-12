@@ -186,3 +186,25 @@ Use when switching raw source languages mid-series (e.g., continuing from an aba
    - Translate `(N+1)..M` with the bridge glossary (`novel translate` or `novel chunk`), run `qa names --fail-on-issues` + `qa scan --mode quick`, stitch `1..N` + `(N+1)..M`, and run `glossarion --json epub build`.
 
 *Completion criterion:* All entities carried over from `1..N` keep identical Vietnamese names in `(N+1)..M`, `qa names` + `qa scan` pass, and the stitched `1..M` EPUB compiles cleanly.
+
+
+---
+
+## Playbook H — Hybrid Agent + Free-Tier Pool (Agent Locks Canon & QA, Free Pool Pulls Bulk Translation)
+
+Use when combining coding-agent quota (`novel-trans` / `novel-prompt`) with the free-tier Gemini API key pool (`D:\Novel-Translate\config-free.json`, `--instance 2`, `gemini-3.5-flash-lite`) inside one shared `D:\Novel-Translate\<slug>` workspace.
+
+1. **Initialize & Lock Voice (Agent, once per novel):**
+   - Build Prompt Pack (`novel-prompt`) and translate opening `10–20` chapters via `novel-trans` to lock Style Anchor, core Canon Glossary, and pronoun/address rules.
+2. **Extract & Audit Glossary per 50–100ch batch (Agent preferred, 0 free-tier RPD):**
+   - Run `novel-trans` `prep-glossary` / `merge-glossary` (or `glossarion glossary audit --fail-on-conflicts`) so the stronger model keeps proper nouns clean and saves ~75% of free-tier RPD (`glossary extract` takes `~1.1 req/ch` vs `~0.37 req/ch` for merged translation). Use API free extraction only for unattended overnight runs.
+3. **Bulk Translate per 50–100ch batch (Free-tier pool, `--instance 2`):**
+   ```bash
+   glossarion novel translate -i <epub> -g <glossary.csv> -c "D:\Novel-Translate\config-free.json" --instance 2 -m gemini-3.5-flash-lite --prompt-file system_prompt.md -o "D:\Novel-Translate\<slug>" -r "<A>-<B>" -t Vietnamese --no-compile-epub
+   ```
+   - Keep `request_merge_count: 3`, `batch_size: 3`, `delay: 3–6s`, `force_key_rotation: true`, `multipass_mode: true` (`partial.b2` costs ~1 req/30ch). Safe sustained budget: `<= 200 req/key/day` (~50% RPD); strictly **1 Google account = 1 free project** (never stack multiple free projects on one Google account).
+4. **Zero-Token QA, Surgical Repair & Build (Agent):**
+   - Run `glossarion qa scan --mode quick` + `glossarion qa names`; patch minor `flash-lite` defects directly at 0 tokens (missing `<h1>`, English headings, CJK/Hangul notes, canon spelling), retranslate blocked/truncated/climax chapters on coding-agent quota (`novel-trans`), then run `glossarion epub build`.
+- **Two-lane parallelism:** Run Book A bulk translation in the background (`--instance 2`, `config-free.json`) while the agent works concurrently on Book B (`novel-trans`) or Book A's glossary/QA.
+
+*Completion criterion:* `qa scan --mode quick` passes with `0` failures, `qa names` shows `0` untranslated headings / leaks / stubs, and `<Title>.epub` + `chapter-<N>.txt` compile cleanly.

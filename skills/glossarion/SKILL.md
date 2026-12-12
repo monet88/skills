@@ -86,6 +86,7 @@ For multi-step recovery, continuation, or prose-editing workflows, read [`refere
 - **Playbook E — Blocked / Stub Chapter Recovery:** Inspect raw chapter, **ask the user which fallback model to use** before retrying `novel retranslate`, or translate directly into `response_chapter-<NNN>.html` if benign content is still refused.
 - **Playbook F — Post-Translation Drift & Pronoun Fix:** Audit glossary, use `qa names` to scope files, patch pure spelling drift directly (`0` tokens) or retranslate only affected `-r` chapters for pronoun/gender fixes.
 - **Playbook G — Mid-Book Source Language Switch (e.g., EN -> KR/CN):** Align `N` -> `N+1`, bridge new-language raw keys to established `1..N` Vietnamese names, refresh prompts via `novel-prompt`, translate, QA, and stitch.
+- **Playbook H — Hybrid Agent + Free-Tier Pool:** Agent creates prompt pack, translates opening 10–20 ch + extracts/audits glossary (`novel-trans`), offloads 50–100 ch bulk translation to `config-free.json --instance 2` (`gemini-3.5-flash-lite`), then takes back zero-token QA, surgical repair, and `epub build`.
 
 ```bash
 # 1. Stepped 100-chapter pipeline (extract glossary -> clean -> translate -> compile EPUB + TXT)

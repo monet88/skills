@@ -101,3 +101,4 @@ python -X utf8 scripts/novel_trans.py commit --workspace <ws> --chapter <N> --dr
 - **Gap-fill / failed retranslation (`-r`)**: run `prep-chapters --range <list> --force-retranslate` → `commit` → `qa` → `build`.
 - **Resume existing Glossarion workspace**: run `init` on the existing workspace to continue from the exact next pending chapter (`status`).
 - **Rare cases (rough VI→VI polish / mid-book source-language switch)**: coordinate **Prompt Pack** updates with `novel-prompt` first, then run targeted `-r` translation through the **Commit Gate** followed by a mandatory `qa` re-audit.
+- **Hybrid bulk handoff (long series)**: after locking **Style Anchor** (`10–20` opening ch) and chunked **Canon Glossary** (`50–100` ch), hand bulk translation to `glossarion` CLI (`-c D:\Novel-Translate\config-free.json --instance 2 -m gemini-3.5-flash-lite`, see `glossarion` `Playbook H`), then resume here for QA repair, climax/blocked retranslation, and `build`.
