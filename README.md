@@ -16,7 +16,7 @@ npx skills@latest add monet88/skills
 npx skills@latest add monet88/skills -g
 
 # Install a specific skill only
-npx skills@latest add monet88/skills --skill agent-browser-skill-forge
+npx skills@latest add monet88/skills --skill ask-impeccable
 
 # Target a specific agent (e.g., claude-code, cursor)
 npx skills@latest add monet88/skills --agent claude-code
@@ -45,14 +45,13 @@ Clone this repository and copy the desired skill folder from `skills/<skill-name
 
 | Skill | Description |
 | :--- | :--- |
-| [`agent-browser-skill-forge`](skills/agent-browser-skill-forge) | Forges reusable skill packages and direct API clients from website exploration via `agent-browser`. |
 | [`ask-impeccable`](skills/ask-impeccable) | Coordinator for Impeccable UI/UX workflows executed inside coding workers. |
 | [`book-translator`](skills/book-translator) | Multi-language fork of fredchu/book-translator (default target: Vietnamese): literary EPUB → bilingual EPUB with glossary lock, style anchor, carryover, and 5 fail-closed audit gates. |
 | [`glossarion`](skills/glossarion) | Agent-native CLI for the Glossarion novel & manga translation suite (`doctor`, `novel`, `glossary`, `qa`, `epub`, `manga`, `config`, `drive`, `share`). |
 | [`go-skill-selector`](skills/go-skill-selector) | Before any Go work (tool, module, feature, or file), pick and install matching `samber/cc-skills-golang` skills (plus optional `Facta-Dev/beautiful-go@go-port`) at project scope. |
 | [`image-prompt-guide`](skills/image-prompt-guide) | Design, rewrite, critique, and optimize prompts for image generation and editing models, including reverse-engineering a prompt from a reference image. |
 | [`kvpn`](skills/kvpn) | Operate the Kaspersky VPN Unlimited user-space rotating proxy (`kvpn`), WireGuard locations, split-tunnel exclusions, and Windows System Proxy. |
-| [`linuxdo`](skills/linuxdo) | Search, browse, and read `linux.do` (L站) topics, categories, tags, and latest/top threads via Exa MCP without a login account. |
+| [`linuxdo`](skills/linuxdo) | Search, browse, and read `linux.do` (L站) topics, categories, tags, and latest/top threads using OpenCLI (logged-in Chrome: live feeds, filtered/Trust-Level search, raw OP reads) and Exa MCP (semantic search, full public thread discussions). |
 | [`novel-prompt`](skills/novel-prompt) | Create, audit, and optimize Glossarion prompt packs (`system_prompt.md`, `glossary_extract_prompt.md`, optional `glossary_refinement_user_prompt.md`) for Vietnamese fiction translation across Murim, wuxia, xianxia, fantasy, LitRPG, showbiz, Japanese LN and hybrids. |
 | [`novel-trans`](skills/novel-trans) | Agent-native Glossarion novel translation pipeline using coding-agent quota with **Zero-Token Helpers** for glossary compression, relations gating, **Commit Gate** validation, QA, and EPUB/TXT compilation. |
 | [`python-skill-selector`](skills/python-skill-selector) | Before any Python work (project, script, package, feature, or module), pick and install vetted Python skills at project scope (`uvx library-skills`, Beautiful Python clean-code base, Astral toolchain, and domain libraries). |

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkSelectorSnapshotAgainstSelectors } from './selector-snapshot-check.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -119,9 +120,23 @@ if (pythonCmd && pyFiles.length > 0) {
   }
 }
 
+// Anti-rot snapshot (#26, helper extracted #29): two-way agreement between
+// the four skill selectors' cited upstream trunks/names and the pinned
+// offline snapshot; logic lives in scripts/selector-snapshot-check.mjs.
+let checkedSnapshotEntryCount = 0;
+let snapshotDate = null;
+try {
+  const snapshotCheckResult = checkSelectorSnapshotAgainstSelectors(REPO_ROOT);
+  errors.push(...snapshotCheckResult.snapshotErrors);
+  checkedSnapshotEntryCount = snapshotCheckResult.checkedSnapshotEntryCount;
+  snapshotDate = snapshotCheckResult.snapshotDate;
+} catch (err) {
+  errors.push(`scripts/selector-snapshot.json: snapshot check crashed: ${err instanceof Error ? err.message : String(err)}`);
+}
+
 if (errors.length > 0) {
   for (const e of errors) console.error(`ERROR: ${e}`);
   process.exit(1);
 }
 
-console.log(`check-skills PASS: ${checkedSkills} skills, ${checkedGlossaries} glossaries, ${mjsFiles.length} mjs, ${checkedPy}/${pyFiles.length} py`);
+console.log(`check-skills PASS: ${checkedSkills} skills, ${checkedGlossaries} glossaries, ${mjsFiles.length} mjs, ${checkedPy}/${pyFiles.length} py, ${checkedSnapshotEntryCount} snapshot entries (snapshot ${snapshotDate})`);
