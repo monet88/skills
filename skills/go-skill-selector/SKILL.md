@@ -16,16 +16,17 @@ Before starting any Go work in any repo (new tool, new module, new feature, new 
    npx -y skills add samber/cc-skills-golang --list
    ```
 
-3. **Match**: read each skill's description against the task line. Select a skill when its triggers overlap the task's domain, the libraries involved, or the problems expected. When the repo already has installed Go skills, treat those as the base set (they reflect its stack); otherwise start from the common defaults `golang-how-to`, `golang-error-handling`, `golang-concurrency`, `golang-safety`, `golang-testing`, `golang-code-style`, `golang-naming`. Library-specific skills (`golang-samber-*`, `golang-spf13-*`, `golang-uber-*`, `golang-grpc`, `golang-graphql`, `golang-swagger`, `golang-database`) only when the task touches that library.
-   - **Porting to Go** (`Facta-Dev/beautiful-go`): add `go-port` only when porting code from C/C++/Python/Rust/Java/JS/TS into Go (always pass `--skill "go-port"` explicitly; skip `go-best-practices` and the 19 General `<app>` skills in that repo).
+3. **Match**: read each skill's description against the task line. Select a skill when its triggers overlap the task's domain, the libraries involved, or the problems expected. When the repo already has installed Go skills, treat those as the base set (they reflect its stack); otherwise start from the common defaults `golang-how-to`, `golang-error-handling`, `golang-concurrency`, `golang-safety`, `golang-testing`, `golang-code-style`, `golang-naming`, `golang-lint`. Library-specific skills (`golang-samber-*`, `golang-spf13-*`, `golang-uber-*`, `golang-grpc`, `golang-graphql`, `golang-swagger`, `golang-database`) only when the task touches that library. Add `golang-cli` when the task builds or modifies a CLI (cobra/viper/urfave/cli → also the matching `golang-spf13-*`).
+   - **Porting to Go** (`Facta-Dev/beautiful-go`): add `go-port` only when porting code from C/C++/Python/Rust/Java/JS/TS into Go (always pass `--skill "go-port"` explicitly; skip `go-best-practices` and the 19 General `<app>` skills in that repo — `go-port` upstream pairs with `go-best-practices`, but the samber style skills above substitute for it). Exception: if the repo shows the facta sign (`go.mod` + `internal/features/` + `.golangci.yml` with depguard rules), add `go-best-practices` too (and `go-review` for review tasks).
 4. **Check installed**: `npx -y skills ls`. Skip already-installed matches.
-5. **Install the rest project-level** — space-separated per repo, or one skill per call (comma-separated `-s "a,b,c"` fails with `SKILLS_NO_MATCHING_SKILLS`):
+5. **Install the rest project-level** — space-separated per repo, or one skill per call (comma-separated `-s "a,b,c"` fails with `SKILLS_NO_MATCHING_SKILLS`). If the installer prints a security-audit FAIL for a skill, report it before proceeding; never pass `--bypass-audit` silently:
 
    ```
    npx -y skills add <owner>/<repo> --skill "<skill-1>" "<skill-2>" -y
    ```
 
-6. **Done when**: `npx -y skills ls` shows every selected skill under Project Skills, and you report the final list with a one-line why for each.
+6. **After edits, run the gates** the installed skills prescribe and report results per gate: `gofmt -l .`, `go vet ./...`, `golangci-lint run` (project config; if none is configured, say so — don't claim clean), `go test ./...`.
+7. **Done when**: `npx -y skills ls` shows every selected skill under Project Skills, the gate output (or "not configured: <gate>") is reported, and you report the final list with a one-line why for each.
 
 `golang-how-to` is the set's own orchestrator: once installed it re-routes follow-up Go tasks to further skills in the set, so later tasks may only need a `skills ls` check instead of a full re-selection.
 

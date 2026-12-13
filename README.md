@@ -16,7 +16,7 @@ npx skills@latest add monet88/skills
 npx skills@latest add monet88/skills -g
 
 # Install a specific skill only
-npx skills@latest add monet88/skills --skill agent-browser-skill-forge
+npx skills@latest add monet88/skills --skill ask-impeccable
 
 # Target a specific agent (e.g., claude-code, cursor)
 npx skills@latest add monet88/skills --agent claude-code
@@ -45,7 +45,6 @@ Clone this repository and copy the desired skill folder from `skills/<skill-name
 
 | Skill | Description |
 | :--- | :--- |
-| [`agent-browser-skill-forge`](skills/agent-browser-skill-forge) | Forges reusable skill packages and direct API clients from website exploration via `agent-browser`. |
 | [`ask-impeccable`](skills/ask-impeccable) | Coordinator for Impeccable UI/UX workflows executed inside coding workers. |
 | [`book-translator`](skills/book-translator) | Multi-language fork of fredchu/book-translator (default target: Vietnamese): literary EPUB → bilingual EPUB with glossary lock, style anchor, carryover, and 5 fail-closed audit gates. |
 | [`glossarion`](skills/glossarion) | Agent-native CLI for the Glossarion novel & manga translation suite (`doctor`, `novel`, `glossary`, `qa`, `epub`, `manga`, `config`, `drive`, `share`). |

@@ -2,6 +2,14 @@
 
 All notable changes to `@monet88/skills` are documented in this file.
 
+## [Unreleased]
+
+### Removed
+- Removed **`agent-browser-skill-forge`**, its acceptance test suite (`tests/agent-browser-skill-forge.test.mjs`, the forge suite in `tests/acceptance.test.mjs`), `tests/fixtures/fixture_server.py`, the local `.agent-forge/` workspace and its `.gitignore` entry, and the orphaned `tests/fixtures/research-golden.json` (leftover from the removed ask-impeccable research parity test).
+
+### Changed
+- Optimized the four language skill selectors (`go`/`python`/`react`/`rust-skill-selector`) per `docs/research/skill-selectors-2026-12-13.md`: post-edit quality gates in every Done criterion, `golang-lint`/`golang-cli` and Django/Next.js trunk additions, Python type-checker precedence + live `--list` verification, corrected react-doctor characterization and General-skill counts, security-audit reporting.
+
 ## [2026-11-08]
 
 ### Added
