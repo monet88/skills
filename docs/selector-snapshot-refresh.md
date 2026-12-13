@@ -17,7 +17,9 @@ in code):
 - `snapshotDate` — `YYYY-MM-DD` pin date; validated by the checker and shown
   in the PASS line.
 - `refreshDoc` — path of this doc; the checker verifies the file exists and
-  cites it in every snapshot error message.
+  cites it in selector, attribution, missing-key, and date error messages
+  (errors occurring before a valid `refreshDoc` can be read — missing/invalid
+  JSON or a missing `refreshDoc` itself — report the snapshot path directly).
 - `ignoredTokens` — global backticked lowercase tokens that are not skill
   names (currently just the CLI flag `-y`), applied to all selectors.
 

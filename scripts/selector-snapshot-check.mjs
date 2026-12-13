@@ -18,11 +18,19 @@ function escapeRegExpText(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isStringArray(value) {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
 // Word-boundary-safe literal presence for prose-pinned names only (finding:
-// a short name like `uv` must not match inside `uv.lock`). All other
+// a short name like `uv` must not match inside `uv.lock` or `my_uv`). All other
 // backward checks use exact backtick spans, never full-text search.
-function isPresentAsWholeWord(literalName, selectorText) {
-  const wholeWordPattern = new RegExp(`(?<![a-z0-9-])${escapeRegExpText(literalName)}(?![a-z0-9-])`);
+export function isPresentAsWholeWord(literalName, selectorText) {
+  const wholeWordPattern = new RegExp(`(?<![a-zA-Z0-9._-])${escapeRegExpText(literalName)}(?![a-zA-Z0-9._-])`);
   return wholeWordPattern.test(selectorText);
 }
 
@@ -53,8 +61,28 @@ function checkOneSelectorSnapshotAgreement({
   const selectorRelativePath = `skills/${selectorName}/SKILL.md`;
   const selectorAbsolutePath = path.join(repoRoot, 'skills', selectorName, 'SKILL.md');
   if (!fs.existsSync(selectorAbsolutePath)) {
-    selectorErrors.push(`${selectorRelativePath}: listed in ${SNAPSHOT_RELATIVE_PATH} but SKILL.md is missing`);
+    selectorErrors.push(`${selectorRelativePath}: listed in ${SNAPSHOT_RELATIVE_PATH} but SKILL.md is missing (see ${refreshDocPath})`);
     return { selectorErrors, checkedSnapshotEntryCountForSelector: 0 };
+  }
+  if (!isPlainObject(selectorSnapshotEntry) || !Array.isArray(selectorSnapshotEntry.trunks)) {
+    selectorErrors.push(`${SNAPSHOT_RELATIVE_PATH}: selector "${selectorName}" must be an object with a "trunks" array (see ${refreshDocPath})`);
+    return { selectorErrors, checkedSnapshotEntryCountForSelector: 0 };
+  }
+  if (selectorSnapshotEntry.ignoredTokens !== undefined && !isStringArray(selectorSnapshotEntry.ignoredTokens)) {
+    selectorErrors.push(`${SNAPSHOT_RELATIVE_PATH}: selector "${selectorName}".ignoredTokens must be an array of strings (see ${refreshDocPath})`);
+    return { selectorErrors, checkedSnapshotEntryCountForSelector: 0 };
+  }
+  for (const trunkEntry of selectorSnapshotEntry.trunks) {
+    if (!isPlainObject(trunkEntry) || typeof trunkEntry.trunk !== 'string' || !trunkEntry.trunk) {
+      selectorErrors.push(`${SNAPSHOT_RELATIVE_PATH}: selector "${selectorName}" contains an invalid trunk entry (see ${refreshDocPath})`);
+      return { selectorErrors, checkedSnapshotEntryCountForSelector: 0 };
+    }
+    for (const field of ['skills', 'prefixGlobs', 'folderTraps', 'proseCitations']) {
+      if (trunkEntry[field] !== undefined && !isStringArray(trunkEntry[field])) {
+        selectorErrors.push(`${SNAPSHOT_RELATIVE_PATH}: selector "${selectorName}" trunk "${trunkEntry.trunk}".${field} must be an array of strings (see ${refreshDocPath})`);
+        return { selectorErrors, checkedSnapshotEntryCountForSelector: 0 };
+      }
+    }
   }
 
   const selectorText = fs.readFileSync(selectorAbsolutePath, 'utf8');
@@ -173,26 +201,48 @@ export function checkSelectorSnapshotAgainstSelectors(repoRoot) {
     snapshotErrors.push(`${SNAPSHOT_RELATIVE_PATH}: invalid JSON: ${err.message}`);
     return { snapshotErrors, checkedSnapshotEntryCount: 0, snapshotDate: null };
   }
+  if (!isPlainObject(selectorSnapshot)) {
+    snapshotErrors.push(`${SNAPSHOT_RELATIVE_PATH}: root must be a JSON object`);
+    return { snapshotErrors, checkedSnapshotEntryCount: 0, snapshotDate: null };
+  }
 
   // Snapshot metadata is read from the JSON (single source of truth), never
   // duplicated as literals in this code.
+  const refreshDocPath = selectorSnapshot.refreshDoc;
+  const hasValidRefreshDoc = typeof refreshDocPath === 'string' && refreshDocPath.length > 0 && fs.existsSync(path.join(repoRoot, refreshDocPath));
+  const seeRefresh = hasValidRefreshDoc ? ` (see ${refreshDocPath})` : '';
+
   const snapshotDate = selectorSnapshot.snapshotDate;
   if (typeof snapshotDate !== 'string' || !SNAPSHOT_DATE_FORMAT.test(snapshotDate)) {
-    snapshotErrors.push(`${SNAPSHOT_RELATIVE_PATH}: snapshotDate must be a YYYY-MM-DD string in the snapshot JSON`);
+    snapshotErrors.push(`${SNAPSHOT_RELATIVE_PATH}: snapshotDate must be a YYYY-MM-DD string in the snapshot JSON${seeRefresh}`);
   }
-  const refreshDocPath = selectorSnapshot.refreshDoc;
   if (typeof refreshDocPath !== 'string' || !refreshDocPath) {
     snapshotErrors.push(`${SNAPSHOT_RELATIVE_PATH}: refreshDoc must be a non-empty string in the snapshot JSON`);
-  } else if (!fs.existsSync(path.join(repoRoot, refreshDocPath))) {
+  } else if (!hasValidRefreshDoc) {
     snapshotErrors.push(`${SNAPSHOT_RELATIVE_PATH}: refreshDoc "${refreshDocPath}" does not exist in the repo`);
+  }
+  if (selectorSnapshot.ignoredTokens !== undefined && !isStringArray(selectorSnapshot.ignoredTokens)) {
+    snapshotErrors.push(`${SNAPSHOT_RELATIVE_PATH}: ignoredTokens must be an array of strings${seeRefresh}`);
+  }
+  if (!isPlainObject(selectorSnapshot.selectors)) {
+    snapshotErrors.push(`${SNAPSHOT_RELATIVE_PATH}: selectors must be a JSON object${seeRefresh}`);
   }
   if (snapshotErrors.length > 0) {
     return { snapshotErrors, checkedSnapshotEntryCount: 0, snapshotDate: typeof snapshotDate === 'string' ? snapshotDate : null };
   }
 
+  const skillsDir = path.join(repoRoot, 'skills');
+  if (fs.existsSync(skillsDir)) {
+    for (const entry of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.endsWith('-skill-selector') && !(entry.name in selectorSnapshot.selectors)) {
+        snapshotErrors.push(`${SNAPSHOT_RELATIVE_PATH}: missing selector entry "${entry.name}"${seeRefresh}`);
+      }
+    }
+  }
+
   const globalIgnoredSkillNames = new Set(selectorSnapshot.ignoredTokens || []);
   let checkedSnapshotEntryCount = 0;
-  for (const [selectorName, selectorSnapshotEntry] of Object.entries(selectorSnapshot.selectors || {})) {
+  for (const [selectorName, selectorSnapshotEntry] of Object.entries(selectorSnapshot.selectors)) {
     const { selectorErrors, checkedSnapshotEntryCountForSelector } = checkOneSelectorSnapshotAgreement({
       repoRoot,
       selectorName,

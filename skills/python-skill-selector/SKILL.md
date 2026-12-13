@@ -43,13 +43,13 @@ Before starting any Python work in any repo (new project, script, package, featu
      - Django: `vintasoftware/django-ai-plugins` (`django-expert` for general Django/DRF work — models, views, serializers, tests; `django-safe-migration` for PostgreSQL migrations; `django-reviewer` for a review pass after Django changes) and `getsentry/skills` (`django-access-review` for auth/IDOR review; `django-perf-review` for N+1/ORM performance review).
      - Tabular data (`polars-inc/skills`): `polars` **only** when the repo uses Polars (its prompt claims all Python data work; skip on pandas/stdlib repos).
 4. **Check installed**: `npx -y skills ls`. Skip already-installed matches.
-5. **Install the rest project-level** — space-separated per repo, or one skill per call (comma-separated `-s "a,b"` fails with `SKILLS_NO_MATCHING_SKILLS`). The installer auto-proceeds past a security-audit FAIL in `-y`/non-interactive runs (verified: polars Snyk CRITICAL still installed, exit 0) — so report any FAIL you see in the final report, or pre-check the skill's `skills.sh/<owner>/<repo>/<skill>/security` page before installing; never pass `--bypass-audit` silently:
+5. **Install the rest project-level** — space-separated per repo, or one skill per call (comma-separated `-s "a,b"` fails with `SKILLS_NO_MATCHING_SKILLS`). Before running the `-y` install (which auto-proceeds past a security-audit FAIL, exit 0), pre-check each candidate skill's security audit at `skills.sh/<owner>/<repo>/<skill>/security` (or inspect the audit table without `-y`). Abort and require explicit user approval before installing any skill with a CRITICAL or FAIL finding; never pass `--bypass-audit` silently:
 
    ```
    npx -y skills add <owner>/<repo> --skill "<skill-1>" "<skill-2>" -y
    ```
 
-6. **After edits, run the repo's configured gates** and report results per checker: `ruff check` on changed paths + `ruff format --check` scoped to edited files unless the repo already formats with Ruff (don't reformat a whole unformatted file); type-check with the repo's configured checker only (`ty check` / `mypy` / `pyright` — never add a second checker); `pytest` per repo config. If a gate isn't configured, say so — don't claim clean.
+6. **After edits, run the repo's configured gates** and report results per checker: `ruff check` on changed paths + `ruff format --check` on edited files when Ruff is the repo's configured formatter (don't reformat untouched files, and skip Ruff formatting on repos that use another formatter or none); type-check with the repo's configured checker only (`ty check` / `mypy` / `pyright` — never add a second checker); `pytest` per repo config. If a gate isn't configured, say so — don't claim clean.
 7. **Done when**: `npx -y skills ls` shows every selected skill under Project Skills, gate results are reported per checker, and you report the final list with a one-line why for each.
 
 Selection bar: when in doubt between a skill and skipping it, skip — wrong domain skills dilute attention more than a missing one costs; the task can re-trigger this selector later.

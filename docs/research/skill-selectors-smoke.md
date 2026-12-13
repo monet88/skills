@@ -23,7 +23,7 @@ Python 3.13.12, `uv 0.12.18`, Node v24.22.3 / npm 11.21.2, `cargo 1.100.1`.
 All four toolchains present; nothing was faked. Raw logs: `F:\Temp\opencode\smoke27\logs\`
 (not committed).
 
-## Go — PASS (golangci-lint gate demonstrated in the #29 rerun; see addendum)
+## Go — PASS (golangci-lint binary runnable in #29 rerun; project gate not configured)
 
 - **Restate:** small stdlib-only Go CLI greeting tool (`-name` flag, exit 2 on blank name).
 - **Catalog (Step 2):** `npx -y skills add samber/cc-skills-golang --list` → exit 0, 46 skills.
@@ -158,7 +158,7 @@ None. No selector instruction failed, misled, or could not be followed as writte
 
 | Ecosystem | Selection | Project-scope install proof | Change | Prescribed gates | Verdict |
 |---|---|---|---|---|---|
-| Go | defaults + `golang-cli` (9) | `skills ls`: 9/9 | CLI greeting tool + tests | gofmt ✓, vet ✓, test ✓, golangci-lint ✗ in #27 (local binary vs go1.27), ✓ in #29 rerun | PASS (lint demonstrated #29) |
+| Go | defaults + `golang-cli` (9) | `skills ls`: 9/9 | CLI greeting tool + tests | gofmt ✓, vet ✓, test ✓, `not configured: golangci-lint` (no `.golangci.yml`; binary runnable in #29 rerun) | PASS |
 | Python | facta pair + `uv`/`ruff` + `modern-python` (5) | `skills ls`: 5/5 | package + tests | ruff check ✓, ruff format ✓, pytest ✓, type checker not configured | PASS |
 | React | vercel pair + `react-doctor` (3) | `skills ls`: 3/3 | `tone` prop on Button | react-doctor 100/100 ✓ | PASS |
 | Rust | defaults + `domain-cli` (9) | `skills ls`: 9/9 (at crate root) | CLI crate + tests | fmt ✓, clippy ✓, test ✓ | PASS |
@@ -172,16 +172,16 @@ fresh projects.
 Follow-up to the code-review findings on spec #23. Both reruns in fresh temp
 projects under `F:\Temp\opencode\smoke29-*` (not committed).
 
-**Go — golangci-lint gate now demonstrated PASS.** The #27 block was purely a
+**Go — `golangci-lint` binary verified runnable (project gate still `not configured`).** The #27 block was purely a
 toolchain mismatch: local `golangci-lint v1.64.8` is built with go1.25.5 while
 the default toolchain is go1.27.0. Rerun: minimal stdlib greeting project
 (`go.mod` directive `go 1.25.0`) with `GOTOOLCHAIN=go1.25.5` (downloads/uses
 the toolchain matching the linter binary). Results: `go version` → go1.25.5;
-`gofmt -w .` clean; `go vet ./...` exit 0; `go test ./...` → `ok smoke/greet`,
-exit 0; `golangci-lint run ./...` → **exit 0, no findings**. The Go verdict
-above is therefore upgraded from "PASS (lint env-blocked)" to PASS with the
-lint gate demonstrated; no selector text change was forced (the selector's
-gate step already prescribes `golangci-lint run`).
+`gofmt -l .` empty output; `go vet ./...` exit 0; `go test ./...` → `ok smoke/greet`,
+exit 0; `golangci-lint run ./...` → **exit 0, no findings** under default linters.
+Because no project `.golangci.yml` was configured in the throwaway repo, the
+project-configured `golangci-lint` gate is still reported as `not configured: golangci-lint`
+per `go-skill-selector` Step 6/7.
 
 **Python — minimal smoke rerun following the FINAL selector text** (post-#26
 audit wording, which the #27 Python pass predated). Greenfield stdlib

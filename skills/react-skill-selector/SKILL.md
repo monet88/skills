@@ -10,7 +10,7 @@ Before starting any React work in any repo (new component, new feature, new page
 ## Steps
 
 1. **Restate the task** in one line: what is being built or changed, and which layer it lives in (component logic / visual UI / whole feature / library API).
-2. **Match layer to skill set** — three different trunks, install per repo as needed. When the repo already has installed React skills, treat those as the base set (they reflect its stack) and only add what the current task layer still misses:
+2. **Match layer to skill set** — four skill groups, install per repo as needed. When the repo already has installed React skills, treat those as the base set (they reflect its stack) and only add what the current task layer still misses:
    - **Logic & perf** (`vercel-labs/agent-skills`): `vercel-react-best-practices` (perf patterns, bundle, data fetching) + `vercel-composition-patterns` (component API, compound components, context). Default base for any real React work.
    - **Diagnostics** (`millionco/react-doctor`): `react-doctor` only. **Default for any real React work, like the vercel pair above.** Run `npx react-doctor@latest --verbose --scope changed` after React changes, before commit; full scan (`--scope full`, or its public `improve-react` skill for whole-codebase cleanup audits) for cleanup passes; fix score regressions before committing. Skip its 12 `.agents` internal skills (rule-writing/ship/etc.) and `improve-threejs` (non-React); add its public `performance` skill only when runtime perf diagnosis is in scope. Primary alternative installer with optional end-of-turn hooks: `npx react-doctor@latest install` (`--agent-hooks`).
    - **Next.js apps** (`vercel/next.js`): `next-performance` / `next-bundle-optimizer` for slow routes or heavy client JS; `next-cache-components-adoption` + `next-cache-components-optimizer` / `next-partial-prefetching-adoption` + `next-partial-prefetching-optimizer` only when adopting or optimizing those features; `next-dev-loop` to verify runtime behavior after editing app code. Skip this trunk for non-Next React; vercel-react-best-practices already covers general React/Next patterns — don't install both perf trunks for the same task without need.
@@ -24,7 +24,7 @@ Before starting any React work in any repo (new component, new feature, new page
      npx -y impeccable install -y --providers=agents,claude,codex --scope=project --force
      ```
 
-   - **All other skills** — space-separated per repo, or one skill per call (comma-separated `-s "a,b,c"` fails with `SKILLS_NO_MATCHING_SKILLS`). The installer auto-proceeds past a security-audit FAIL in `-y`/non-interactive runs (verified: polars Snyk CRITICAL still installed, exit 0) — so report any FAIL you see in the final report, or pre-check the skill's `skills.sh/<owner>/<repo>/<skill>/security` page before installing; never pass `--bypass-audit` silently:
+   - **All other skills** — space-separated per repo, or one skill per call (comma-separated `-s "a,b,c"` fails with `SKILLS_NO_MATCHING_SKILLS`). Before running the `-y` install (which auto-proceeds past a security-audit FAIL, exit 0), pre-check each candidate skill's security audit at `skills.sh/<owner>/<repo>/<skill>/security` (or inspect the audit table without `-y`). Abort and require explicit user approval before installing any skill with a CRITICAL or FAIL finding; never pass `--bypass-audit` silently:
 
      ```
      npx -y skills add <owner>/<repo> --skill "<skill-1>" "<skill-2>" -y

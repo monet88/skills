@@ -9,7 +9,7 @@ GitHub repo trees, raw `SKILL.md` frontmatter, live `npx skills add <repo> --lis
 discovery for all 20 cited repos, live CLI `--help`/`install` runs in a temp dir.
 No claim below relies on a secondary summary.
 
-## Verdict
+## Verdict (pre-edit baseline)
 
 | Selector | Verdict | Severity | One-line reason |
 |---|---|---|---|
@@ -18,8 +18,8 @@ No claim below relies on a secondary summary.
 | `react-skill-selector` | Needs-fix | MEDIUM-HIGH | All names correct, strongest Done (hooks check); official `vercel/next.js` trunk omitted, false "15 internal skills" claim for react-doctor, `antislop-code` + `web-design-guidelines` silently omitted |
 | `rust-skill-selector` | Needs-fix | MEDIUM | All names correct; wrong General count for cli-rust (20, not 19), `rust-review`/`rust-port` pairing broken, no `domain-*` hint, no gate in Done |
 
-**None is optimal for the stated goal.** All four are install-only selectors whose Done
-criterion is "`skills ls` shows the skills + report the list". Enforcement lives only
+**Pre-edit baseline: none was optimal for the stated goal.** Before the fixes applied below, all four were install-only selectors whose Done
+criterion was "`skills ls` shows the skills + report the list", with enforcement living only
 inside the installed skills' own text (except React's react-doctor run instruction).
 No wrong, dead, or misspelled skill **names** were found — every cited name resolves today.
 
@@ -105,7 +105,8 @@ single-skill repos each found.
 - **Rust `rust-router` orchestrator omitted (LOW)** — actionbook's all-Rust router
   ("Use for ALL Rust questions… HIGHEST PRIORITY"); Go selector notes its orchestrator,
   Rust selector is silent on its equivalent.
-- **Rust official clippy/rust-analyzer skills: none found** in `rust-lang/rust-analyzer`.
+- **Rust official clippy/rust-analyzer skills: none found** in `rust-lang/rust-clippy`
+  or `rust-lang/rust-analyzer` (0 `SKILL.md` files in both repos).
   Clippy conventions enter via `coding-guidelines` and beautiful-rust lints.
 
 ## 4. Overlap / contradiction analysis

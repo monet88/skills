@@ -66,7 +66,8 @@ all stranded: no subagents, prompts, or scripts are installed by `skills add`.
    selector does.
 2. **Name collision**: `Facta-Dev/beautiful-rust:skills/rust-review/SKILL.md` already
    provides the installable name `rust-review` (the selector's structured-review
-   pick). Same name, different trunk — ambiguous in `skills ls`/`--skill`.
+   pick). Installing both into one project overwrites `.agents/skills/rust-review`
+   and makes `skills ls` ambiguous.
 3. **Scope mismatch**: heavyweight interactive security audit (13–23 workers, SARIF,
    threat-model prompts) vs the selector's clean/standard-code goal; its layer is
    already covered by actionbook `unsafe-checker` + Facta `rust-review` /
