@@ -50,5 +50,6 @@ Read-only access to `linux.do` (Discourse) splitting work between **OpenCLI** (`
 ## Output & Limits
 
 - Return exact topic URLs, titles, authors, dates, and concrete takeaways grounded in the fetched posts.
-- Keep OpenCLI read-only by default (never post/reply/like unless explicitly requested). Pace OpenCLI calls to avoid Cloudflare rate limits on the logged-in Chrome session; use `OPENCLI_CLOSE_OWNED_TAB=1` or `--site-session ephemeral` to avoid persistent background tabs.
+- Keep OpenCLI read-only by default (never post/reply/like unless explicitly requested), and use `OPENCLI_CLOSE_OWNED_TAB=1` or `--site-session ephemeral` to avoid persistent background tabs.
+- **OpenCLI rate-limit guardrails (logged-in Chrome):** run `opencli linux-do` calls **serially** (never fan out parallel OpenCLI calls; batch public reads with `web_fetch_exa` instead), stay under **~30 req/min (~100 req / 5 min)** to keep below Cloudflare's IP + `_cfuvid` threshold (~120 req / 4 min), and on **HTTP `429` or a Cloudflare challenge, stop immediately without retrying**, fall back to Exa MCP for public threads, and wait ~4 min to cool down.
 - If `opencli` reports `extensionConnected: false` or an auth error, run `opencli doctor` or fall back to Exa MCP for public threads and clearly note if a thread is Trust-Level-gated.
