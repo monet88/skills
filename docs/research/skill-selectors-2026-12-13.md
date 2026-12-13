@@ -229,21 +229,36 @@ Rust: General counts corrected (19 beautiful-rust / 20 beautiful-cli-rust);
 `domain-*` hint added; pairing rationale made explicit; `rust-router` note added
 (not in defaults, reason stated).
 
-## Could NOT verify
+## Verification verdicts — all 8 former open items resolved (tickets #24–#28)
 
-1. Whether `library-skills`-installed skills appear under `skills ls` "Project Skills"
-   (no live venv install performed). Python Done may need `library-skills list`.
-2. Whether FastAPI-family wheels bundle `.agents/skills` for `library-skills scan`.
-3. Multi-skill space-separated install end-to-end (single-skill + comma failure live;
-   multi-arg via primary `--help` examples only).
-4. Official standalone skills: pytest (none in `pytest-dev/pytest`), golangci-lint
-   (third-party only, not audited), clippy (tree query incomplete), rust-analyzer (none).
-5. `trailofbits/skills:plugins/rust-review` — exists, not audited.
-6. Live agent-behavior conflicts (modern-python vs beautiful-python firing together)
-   inferred from skill texts, not a controlled agent run.
-7. Why `impeccable hooks status` reported `.grok: wired` in a 3-provider install
-   (likely cursor→Grok aliasing; not fully traced).
-8. Whether `skills add -y` proceeds past a Snyk/Socket FAIL audit (output truncated live).
+Each item below carries a final verdict; full evidence stays in the linked
+verification/smoke files (this section is the consolidated summary only).
+
+| # | Former open item | Final verdict | Evidence |
+|---|---|---|---|
+| 1 | Do `library-skills`-installed skills appear in `skills ls`? | **YES — verified.** Installed skills surface under Project Skills; Python Done criterion already covers them, no text change forced. | [`skill-selectors-verification-python.md`](skill-selectors-verification-python.md) — Item 1 |
+| 2 | Do FastAPI-family wheels bundle `.agents/skills` for `library-skills scan`? | **YES, all four** (`fastapi`, `sqlmodel`, `asyncer`, `typer`) bundle `<pkg>/.agents/skills/<pkg>/SKILL.md`; bundled-first scan advice stands, no text change forced. | [`skill-selectors-verification-python.md`](skill-selectors-verification-python.md) — Item 2 |
+| 3 | Multi-skill space-separated install end-to-end? | **YES — verified live** (2-skill `skills add` exit 0, installed + listed); install instructions stand, no text change forced. | [`skill-selectors-verification-python.md`](skill-selectors-verification-python.md) — Item 3 |
+| 4 | Official standalone skills (pytest / golangci-lint / clippy / rust-analyzer)? | **CONFIRMED ABSENT** — complete (non-truncated) trees of all four repos contain no `SKILL.md`/agent-skill trunk; no trunk to adopt, existing guidance stands. | [`skill-selectors-verification-rest.md`](skill-selectors-verification-rest.md) — Item 4 |
+| 5 | `trailofbits/skills:plugins/rust-review` audit | **SKIP (explicit decision, recorded in `rust-skill-selector` text)** — plugin-coupled (installed via `skills add` it strands subagents/prompts/scripts), name collides with Facta `rust-review`, scope is a heavyweight security audit vs this selector's clean-code goal. | [`skill-selectors-verification-rest.md`](skill-selectors-verification-rest.md) — Item 5 |
+| 6 | Live agent-behavior conflicts (`modern-python` vs `beautiful-python` firing together) | **ACCEPTED RISK — not a controlled study.** A controlled agent-conflict run was out of scope for spec #23; the conflict remains inferred from skill texts. Mitigation already in selector text: repo-configured checker wins, `modern-python`'s checker migration applies only to create/migrate tasks. Partial real-world corroboration only: the Python E2E smoke installed both together on greenfield and all prescribed gates passed — this is not a controlled conflict study and does not close the item as verified. | [`skill-selectors-smoke.md`](skill-selectors-smoke.md) — Python pass |
+| 7 | Why did `impeccable hooks status` report `.grok: wired` in a 3-provider install? | **EXPLAINED** — not cursor→Grok aliasing. `.grok` is its own provider at shipped 4.13.11; the `wired` row came from a user-level manifest (`~/.grok/hooks/impeccable.json`) via the status command's user-level fallback (falsified with an empty `USERPROFILE`). Selector Done text now says to judge only requested providers' rows. | [`skill-selectors-verification-rest.md`](skill-selectors-verification-rest.md) — Item 7 |
+| 8 | Does `skills add -y` auto-proceed past a security-audit FAIL? | **YES — verified.** FAIL is advisory text only in `-y`/non-interactive runs; install completes exit 0. All four selectors corrected (go/react/rust #25, python #26): report any FAIL in the final report or pre-check the `skills.sh/<owner>/<repo>/<skill>/security` page; `--bypass-audit` warning kept. Reproduced in the React E2E smoke. | [`skill-selectors-verification-rest.md`](skill-selectors-verification-rest.md) — Item 8; [`skill-selectors-smoke.md`](skill-selectors-smoke.md) — React pass |
+
+Follow-up integration evidence (spec #23 closeout):
+
+- **Anti-rot snapshot check (#26):** `scripts/check-skills.mjs` now verifies the four
+  selectors two-way against the pinned offline snapshot
+  `scripts/selector-snapshot.json` (112 entries) on every `npm run check`; refresh
+  procedure in [`docs/selector-snapshot-refresh.md`](../selector-snapshot-refresh.md).
+- **E2E smoke (#27):** all four selectors followed as written in fresh temp projects
+  passed end-to-end (selection → project install → `skills ls` proof → representative
+  change → prescribed gates); sole exception was Go `golangci-lint` blocked by a local
+  binary/toolchain mismatch (v1.64.8 vs go1.27), reported honestly, not a selector
+  defect. See [`skill-selectors-smoke.md`](skill-selectors-smoke.md).
+- **Red case re-demonstrated (#28):** mutated `golang-how-to` → `golang-how-t0` in
+  `skills/go-skill-selector/SKILL.md` → `npm run check` exit 1 (name not in snapshot +
+  snapshot name no longer cited) → reverted → green (112 snapshot entries).
 
 ## Primary sources
 
