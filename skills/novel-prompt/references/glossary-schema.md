@@ -29,7 +29,7 @@ Use only types enabled in `{entries}`; prefer the most specific type and fall ba
 `character`, `terms`, `locations`, `nicknames`, `surnames`, `titles`, `organizations`, `races_species`, `ranks`, `classes`, `spells`, `skills`, `abilities`, `techniques`, `traits`, `items`, `materials`, `currencies`, `power_system`, `technologies`, `events`.
 
 Standard custom fields (`D:\Novel-Translate\config.json` default: `description`, `subtype`, `translation_mode`, `aliases`):
-- **`raw_name`**: Exact literal spelling physically present in the source text (lookup/compression key). Never back-translate an English or romanized source term into Hangul/Hanzi/Kana—even if Glossarion's built-in `{relations_instruction}` examples show Korean `raw_name`s.
+- **`raw_name`**: Exact literal spelling physically present in the source text (lookup/compression key). For English/romanized sources, never back-translate into Hangul/Hanzi/Kana—even if Glossarion's built-in `{relations_instruction}` examples show Korean `raw_name`s; for raw Korean/CJK sources (`KR → VN`), keep the exact Hangul/Hanzi string physically in the text (do not romanize `raw_name`).
 - **`translated_name`**: Single clean canonical Vietnamese display form. No `/` alternatives, no roles, no parenthetical glosses, no `(EN)` markers.
 - **`aliases`**: Confirmed alternate spellings, romanizations, English glosses, or original-script forms for the same identity, separated by `|` (never commas). Glossarion's alias-aware glossary compression matches against both `raw_name` and `aliases`.
 - **`subtype`**: Concise evidence-based sub-category when supported; else empty.
