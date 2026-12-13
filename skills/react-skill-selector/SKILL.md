@@ -18,18 +18,18 @@ Before starting any React work in any repo (new component, new feature, new page
    Skip trunk-specific extras that don't fit the repo (deploy-to-vercel, `vercel-react-native-skills`, `vercel-react-view-transitions`, `vercel-cli-with-tokens`, `writing-guidelines`, `vercel-optimize` for non-Vercel apps; `web-design-guidelines` overlaps impeccable audit + `antislop-human` — add only for a Web Interface Guidelines review specifically).
 3. **Check installed**: `npx -y skills ls`. Skip already-installed matches (for `impeccable`, also confirm `.agents`, `.claude`, `.codex` harness folders and hooks are wired before skipping).
 4. **Install the rest project-level**:
-   - **`impeccable`** — install via its official CLI (wires native engine + per-edit design-detector hooks for `.agents`, `.claude`, and `.codex` only; `codex` also maps to `.agents` — add `--providers=` entries like `opencode,cursor,gemini` if the repo's harness uses them):
+   - **`impeccable`** — install via its official CLI (wires native engine + per-edit design-detector hooks into `.agents` + `.claude` for skills and `.codex/hooks.json` + `.claude/settings.local.json` for hooks; `codex` and `agents` both map to `.agents` — there is no `.codex/skills` — add `--providers=` entries like `opencode,cursor,gemini` if the repo's harness uses them):
 
      ```
      npx -y impeccable install -y --providers=agents,claude,codex --scope=project --force
      ```
 
-   - **All other skills** — space-separated per repo, or one skill per call (comma-separated `-s "a,b,c"` fails with `SKILLS_NO_MATCHING_SKILLS`). If the installer prints a security-audit FAIL for a skill, report it before proceeding; never pass `--bypass-audit` silently:
+   - **All other skills** — space-separated per repo, or one skill per call (comma-separated `-s "a,b,c"` fails with `SKILLS_NO_MATCHING_SKILLS`). The installer auto-proceeds past a security-audit FAIL in `-y`/non-interactive runs (verified: polars Snyk CRITICAL still installed, exit 0) — so report any FAIL you see in the final report, or pre-check the skill's `skills.sh/<owner>/<repo>/<skill>/security` page before installing; never pass `--bypass-audit` silently:
 
      ```
      npx -y skills add <owner>/<repo> --skill "<skill-1>" "<skill-2>" -y
      ```
 
-5. **Done when**: `npx -y skills ls` shows every selected skill under Project Skills, `impeccable hooks status` (`.agents/skills/impeccable/scripts/impeccable[.cmd] hooks status`) confirms hook wiring when `impeccable` was selected, the react-doctor run result is reported, and you report the final list with a one-line why for each.
+5. **Done when**: `npx -y skills ls` shows every selected skill under Project Skills, `impeccable hooks status` (`.agents/skills/impeccable/scripts/impeccable[.cmd] hooks status`) confirms hook wiring when `impeccable` was selected — judge only the rows for providers you requested: status also counts user-level manifests outside the project, so extra rows (e.g. `.grok: wired`) do not mean this install wired them — the react-doctor run result is reported, and you report the final list with a one-line why for each.
 
 Selection bar: when in doubt between a skill and skipping it, skip — wrong domain skills dilute attention more than a missing one costs; the task can re-trigger this selector later.
