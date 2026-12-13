@@ -73,7 +73,7 @@ For concurrent runs alongside the GUI or another CLI job, pass `--instance 2` to
 - Do **not** run `novel retranslate --all-selected` without an explicit `-r/--chapters` range.
 - Do **not** run `qa clear --all` without verifying flagged chapters are false positives (e.g., `potential_truncation` text exists in source `chapter-<N>.txt`).
 - Do **not** publish or upload (`drive sync`, `share upload`, `share delete`) unless requested.
-- Do **not** pass `cli/commandcode/*` or `cli/ds/deepseek-flash`; prefer `cli/gemini-4-hydrogen` (or configured fallback `cli/claude-sonnet-5-5`). For free-tier Gemini keys, pass `-c D:\Novel-Translate\config-free.json --instance 2 -m gemini-3.5-flash-lite` (manage keys via `config import-keys`, `config set-key-enabled`, `config test-keys`).
+- **Default translation path (`Playbook H`):** Extract/audit glossary on agent quota (`novel-trans`), then offload bulk translation to free-tier Gemini keys (`-c D:\Novel-Translate\config-free.json --instance 2 -m gemini-3.5-flash-lite --no-fallback-keys`; manage keys via `config import-keys`, `config set-key-enabled`, `config test-keys`). Use gateway `cli/gemini-4-hydrogen` (or fallback `cli/claude-sonnet-5-5`) **only as fallback** when the free-tier pool is exhausted or chapters fail/block. Do **not** pass `cli/commandcode/*` or `cli/ds/deepseek-flash`.
 - Do **not** pass `--pixeldrain-key` on the CLI when `PIXELDRAIN_API_KEY` env var can be used.
 
 ## 6. Specialized Playbooks & Canonical Examples
@@ -87,14 +87,14 @@ For multi-step recovery, continuation, or prose-editing workflows, read [`refere
 - **Playbook E — Blocked / Stub Chapter Recovery:** Inspect raw chapter, **ask the user which fallback model to use** before retrying `novel retranslate`, or translate directly into `response_chapter-<NNN>.html` if benign content is still refused.
 - **Playbook F — Post-Translation Drift & Pronoun Fix:** Audit glossary, use `qa names` to scope files, patch pure spelling drift directly (`0` tokens) or retranslate only affected `-r` chapters for pronoun/gender fixes.
 - **Playbook G — Mid-Book Source Language Switch (e.g., EN -> KR/CN):** Align `N` -> `N+1`, bridge new-language raw keys to established `1..N` Vietnamese names, refresh prompts via `novel-prompt`, translate, QA, and stitch.
-- **Playbook H — Hybrid Agent + Free-Tier Pool:** Agent creates prompt pack, translates opening 10–20 ch + extracts/audits glossary (`novel-trans`), offloads 50–100 ch bulk translation to `config-free.json --instance 2` (`gemini-3.5-flash-lite`), then takes back zero-token QA, surgical repair, and `epub build`.
+- **Playbook H — Default: Hybrid Agent + Free-Tier Pool:** Agent creates prompt pack, translates opening 10–20 ch + extracts/audits glossary (`novel-trans`), offloads 50–100 ch bulk translation to `config-free.json --instance 2` (`gemini-3.5-flash-lite --no-fallback-keys`), then takes back zero-token QA, surgical repair, and `epub build`. (Gateway `cli/gemini-4-hydrogen` is fallback-only.)
 
 ```bash
-# 1. Stepped 100-chapter pipeline (extract glossary -> clean -> translate -> compile EPUB + TXT)
-glossarion --json novel chunk -i "D:\novtales-node\<slug>\<slug>.epub" -n 100 --prompt-file system_prompt.md --glossary-prompt-file glossary_extract_prompt.md -m "cli/gemini-4-hydrogen"
+# 1. Default bulk translation chunk (after agent-side novel-trans glossary audit)
+glossarion --json novel translate -i "D:\novtales-node\<slug>\<slug>.epub" -g "D:\Novel-Translate\Glossary\<slug>\<slug>_glossary.csv" -c "D:\Novel-Translate\config-free.json" --instance 2 -m "gemini-3.5-flash-lite" --prompt-file system_prompt.md -o "D:\Novel-Translate\<slug>" -t Vietnamese -r "1-100" --temperature 0.2 --multipass partial.b2 --relations --no-fallback-keys --no-compile-epub --no-qa-scan
 
-# 2. Retranslate specific failed chapters safely (single-chapter, no request merging)
-glossarion --json novel retranslate -i "D:\novtales-node\<slug>\<slug>.epub" -g "D:\Novel-Translate\Glossary\<slug>\<slug>_glossary.csv" -m "cli/gemini-4-hydrogen" -r "4,5" --parallel-chapters 1 --context-mode off --all-selected --compile-epub
+# 2. Retranslate specific failed chapters safely (config-free default; swap -m "cli/gemini-4-hydrogen" without -c only as fallback)
+glossarion --json novel retranslate -i "D:\novtales-node\<slug>\<slug>.epub" -g "D:\Novel-Translate\Glossary\<slug>\<slug>_glossary.csv" -c "D:\Novel-Translate\config-free.json" --instance 2 -m "gemini-3.5-flash-lite" -r "4,5" --parallel-chapters 1 --context-mode off --all-selected --compile-epub
 
 # 3. Run QA name-drift check and compile EPUB + chapter-<N>.txt
 glossarion --json qa names -s "D:\novtales-node\<slug>\<slug>.epub" -t "D:\Novel-Translate\<slug>" --fail-on-issues && glossarion --json epub build -i "D:\Novel-Translate\<slug>"

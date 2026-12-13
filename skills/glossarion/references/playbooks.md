@@ -190,17 +190,17 @@ Use when switching raw source languages mid-series (e.g., continuing from an aba
 
 ---
 
-## Playbook H — Hybrid Agent + Free-Tier Pool (Agent Locks Canon & QA, Free Pool Pulls Bulk Translation)
+## Playbook H — Default: Hybrid Agent + Free-Tier Pool (Agent Locks Canon & QA, Free Pool Pulls Bulk Translation)
 
-Use when combining coding-agent quota (`novel-trans` / `novel-prompt`) with the free-tier Gemini API key pool (`D:\Novel-Translate\config-free.json`, `--instance 2`, `gemini-3.5-flash-lite`) inside one shared `D:\Novel-Translate\<slug>` workspace.
+Use as the **default workflow** for translating novels: combine coding-agent quota (`novel-trans` / `novel-prompt`) with the free-tier Gemini API key pool (`D:\Novel-Translate\config-free.json`, `--instance 2`, `gemini-3.5-flash-lite`) inside one shared `D:\Novel-Translate\<slug>` workspace. Use gateway (`cli/gemini-4-hydrogen`) **only as fallback** when the free-tier pool is exhausted or specific chapters fail/block.
 
 1. **Initialize & Lock Voice (Agent, once per novel):**
    - Build Prompt Pack (`novel-prompt`) and translate opening `10–20` chapters via `novel-trans` to lock Style Anchor, core Canon Glossary, and pronoun/address rules.
-2. **Extract & Audit Glossary per 50–100ch batch (Agent preferred, 0 free-tier RPD):**
-   - Run `novel-trans` `prep-glossary` / `merge-glossary` (or `glossarion glossary audit --fail-on-conflicts`) so the stronger model keeps proper nouns clean and saves ~75% of free-tier RPD (`glossary extract` takes `~1.1 req/ch` vs `~0.37 req/ch` for merged translation). Use API free extraction only for unattended overnight runs.
-3. **Bulk Translate per 50–100ch batch (Free-tier pool, `--instance 2`):**
+2. **Extract & Audit Glossary per 25–100ch batch (Agent required, 0 free-tier RPD):**
+   - Run `novel-trans` `prep-glossary` / `merge-glossary` + `glossarion glossary audit --fail-on-conflicts` so the stronger model keeps proper nouns clean and saves ~75% of free-tier RPD (`gemini-3.5-flash-lite` `glossary extract` suffers 9-column CSV shifts and fabricated Hangul `raw_name`s).
+3. **Bulk Translate per 50–100ch batch (Free-tier pool default, `--instance 2`):**
    ```bash
-   glossarion novel translate -i <epub> -g <glossary.csv> -c "D:\Novel-Translate\config-free.json" --instance 2 -m gemini-3.5-flash-lite --prompt-file system_prompt.md -o "D:\Novel-Translate\<slug>" -r "<A>-<B>" -t Vietnamese --no-compile-epub
+   glossarion novel translate -i <epub> -g <glossary.csv> -c "D:\Novel-Translate\config-free.json" --instance 2 -m gemini-3.5-flash-lite --prompt-file system_prompt.md -o "D:\Novel-Translate\<slug>" -r "<A>-<B>" -t Vietnamese --temperature 0.2 --multipass partial.b2 --relations --no-fallback-keys --no-compile-epub --no-qa-scan
    ```
    - Keep `request_merge_count: 3`, `batch_size: 3`, `delay: 3–6s`, `force_key_rotation: true`, `multipass_mode: true` (`partial.b2` costs ~1 req/30ch). Safe sustained budget: `<= 200 req/key/day` (~50% RPD); strictly **1 Google account = 1 free project** (never stack multiple free projects on one Google account).
 4. **Zero-Token QA, Surgical Repair & Build (Agent):**
