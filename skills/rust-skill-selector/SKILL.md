@@ -21,7 +21,7 @@ Before starting any Rust work in any repo (new tool, new crate, new feature, new
      - **CLI / TUI apps** (`Facta-Dev/beautiful-cli-rust`): `cli-rust-best-practices` + `cli-rust-review` (add `cli-rust-port` only when porting a shell/other CLI to Rust). Respect the repo's existing exit-code/JSON schema if already defined. Note: upstream expects `beautiful-rust` for idioms/clippy.toml — the actionbook defaults above cover that layer here.
      - **Porting / structured review** (`Facta-Dev/beautiful-rust`): `rust-port` only when porting from C/C++/Python/Go/JS/TS into Rust; `rust-review` when a structured Rust code-review checklist is needed. Both upstream-pair with `rust-best-practices` — skip it here because the actionbook defaults substitute for it (overlaps `m01`–`m15`); add `rust-best-practices` instead of the actionbook set only if the repo already follows beautiful-rust's `lints/` clippy pack.
 4. **Check installed**: `npx -y skills ls`. Skip already-installed matches.
-5. **Install the rest project-level** — space-separated per repo, or one skill per call (comma-separated `-s "a,b,c"` fails with `SKILLS_NO_MATCHING_SKILLS`). If the installer prints a security-audit FAIL for a skill, report it before proceeding; never pass `--bypass-audit` silently:
+5. **Install the rest project-level** — space-separated per repo, or one skill per call (comma-separated `-s "a,b,c"` fails with `SKILLS_NO_MATCHING_SKILLS`). The installer auto-proceeds past a security-audit FAIL in `-y`/non-interactive runs (verified: polars Snyk CRITICAL still installed, exit 0) — so report any FAIL you see in the final report, or pre-check the skill's `skills.sh/<owner>/<repo>/<skill>/security` page before installing; never pass `--bypass-audit` silently:
 
    ```
    npx -y skills add <owner>/<repo> --skill "<skill-1>" "<skill-2>" -y
@@ -31,5 +31,7 @@ Before starting any Rust work in any repo (new tool, new crate, new feature, new
 7. **Done when**: `npx -y skills ls` shows every selected skill under Project Skills, gate results are reported, and you report the final list with a one-line why for each.
 
 `rust-router` exists in the actionbook catalog as an all-Rust router; it is not in the defaults — its catch-all priority competes with the m-skills' error-code triggers. Add it only if the repo already uses it.
+
+`trailofbits/skills` `rust-review` is skipped deliberately: it is a plugin-coupled security audit (installed via `skills add` it lands as `SKILL.md` alone, stranding its `rust-review:*` subagents, `prompts/clusters/`, and `scripts/`), its name collides with beautiful-rust's `rust-review` above, and `unsafe-checker` + Facta `rust-review`/`cli-rust-review` already cover this selector's review layer.
 
 Selection bar: when in doubt between a skill and skipping it, skip — wrong domain skills dilute attention more than a missing one costs; the task can re-trigger this selector later.
