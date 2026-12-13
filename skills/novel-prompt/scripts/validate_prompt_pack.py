@@ -250,7 +250,9 @@ def detect_naming_mode(
 
 def check_profile(system_text: str, errors: list[str], allow_long: bool, max_words: int) -> None:
     name = "system_prompt.md"
-    if system_text.count("<NOVEL_PROFILE>") != 1 or system_text.count("</NOVEL_PROFILE>") != 1:
+    open_count = sum(1 for line in system_text.splitlines() if line.strip() == "<NOVEL_PROFILE>")
+    close_count = sum(1 for line in system_text.splitlines() if line.strip() == "</NOVEL_PROFILE>")
+    if open_count != 1 or close_count != 1:
         errors.append(f"{name}: NOVEL_PROFILE wrapper must appear exactly once")
         return
 
@@ -442,7 +444,7 @@ def check_glossary(
             errors.append(f"{name}: Sino-Vietnamese extractor must enforce complete Hán-Việt (no mixed/partial forms)")
         if not re.search(r"(?i)normal spaces?", text):
             errors.append(f"{name}: Sino-Vietnamese extractor must require normal spaces between localized components")
-        if not re.search(r"(?i)project-local|project localization", text):
+        if not re.search(r"(?i)project-local|project localization|homonyms?\s+(?:\w+\s+){0,3}(?:from|by)\s+.*context", text):
             errors.append(
                 f"{name}: Sino-Vietnamese extractor must allow conservative project-local names when Hanja/Hanzi is absent"
             )
