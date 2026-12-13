@@ -39,7 +39,7 @@ python -X utf8 scripts/novel_trans.py init --source <epub_or_txt_dir> --workspac
    ```bash
    python -X utf8 scripts/novel_trans.py merge-glossary --workspace <ws> --from-staging
    ```
-   (Or pass `--inputs <csv1:start_ch,csv2:start_ch>` manually.) Omitting `--glossary` writes directly to `<base>/Glossary/<slug>/<slug>_glossary.csv` alongside `*_relations_tracker.json` and `*_glossary_progress.json` so `glossarion` CLI and `glossarion novel status` recognize it automatically.
+   (Or pass `--inputs <csv1:start_ch,csv2:start_ch>` manually.) Omitting `--glossary` writes directly to `<base>/Glossary/<slug>/<slug>_glossary.csv` (stored in Glossarion's token-efficient `* Raw = Translated ...` bullet format, not flat RFC-4180 CSV) alongside `*_relations_tracker.json` and `*_glossary_progress.json`. On append runs (without `--replace`), `prep-glossary` injects up to 200 locked canon entities and `merge-glossary` preserves existing canon translations by default (`--prefer-canon`).
 4. If `audit_passed` is `false`, resolve every listed conflict in the **Canon Glossary** and re-run `merge-glossary` (or `glossarion --json glossary audit -i <glossary> --fail-on-conflicts`).
 - *Done when*: `merge-glossary` returns `audit_passed: true`.
 

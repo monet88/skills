@@ -427,6 +427,26 @@ def cmd_prep_glossary(args: argparse.Namespace) -> int:
     if not prompt_path.is_file():
         raise FileNotFoundError(f"Glossary extraction prompt not found: {prompt_path}")
     expanded_prompt = _expand_glossary_prompt(prompt_path.read_text(encoding="utf-8"))
+    canon_path = _resolve_existing_glossary_path(workspace, None)
+    if canon_path.is_file():
+        canon_rows = _parse_worker_glossary_file(canon_path)
+        canon_lines: list[str] = []
+        for cr in canon_rows:
+            t_low = str(cr.get("type", "")).strip().lower()
+            if t_low.startswith(("char", "org", "loc", "sur", "tit")):
+                rn = str(cr.get("raw_name", "")).strip()
+                tn = str(cr.get("translated_name", "")).strip()
+                if rn and tn:
+                    canon_lines.append(f"- {rn} -> {tn}")
+                if len(canon_lines) >= 200:
+                    break
+        if canon_lines:
+            expanded_prompt = (
+                expanded_prompt.rstrip()
+                + "\n\nLOCKED CANON ENTITIES (REUSE VERBATIM)\n"
+                + "\n".join(canon_lines)
+                + "\n"
+            )
 
     group_size = max(1, int(args.group_size))
     out_dir = workspace / "_agent_staging" / "glossary_groups"
@@ -520,9 +540,22 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
         import relations_tracking as rt  # type: ignore
         from cli_anything.glossarion import backend  # type: ignore
 
+        def _norm_type(t: str) -> str:
+            return str(t or "terms").strip().lower().rstrip("s") or "term"
+
         all_entries: list[dict[str, Any]] = []
+        canon_map: dict[tuple[str, str], str] = {}
+        canon_raw_by_sec: dict[str, set[str]] = {}
         if not args.replace and glossary_path.is_file():
-            all_entries.extend(_parse_worker_glossary_file(glossary_path))
+            existing_canon = _parse_worker_glossary_file(glossary_path)
+            all_entries.extend(existing_canon)
+            for cr in existing_canon:
+                tk = _norm_type(cr.get("type", "terms"))
+                rn = str(cr.get("raw_name", "")).strip()
+                tn = str(cr.get("translated_name", "")).strip()
+                if rn and tn:
+                    canon_map[(tk, rn.lower())] = tn
+                    canon_raw_by_sec.setdefault(tk, set()).add(rn.lower())
 
         tracker_path = Path(rt.tracker_path_for_glossary(str(glossary_path)))
         tracker = {} if args.replace else rt.load_tracker(str(tracker_path))
@@ -562,9 +595,26 @@ def cmd_merge_glossary(args: argparse.Namespace) -> int:
         if not input_specs:
             raise ValueError("Provide --inputs or --from-staging.")
 
+        prefer_canon = getattr(args, "prefer_canon", None)
+        if prefer_canon is None:
+            prefer_canon = not args.replace and bool(canon_map)
+
         for frag_path, ch_num, group_chs in input_specs:
             extracted_nums.update(int(c) for c in group_chs)
             rows = _parse_worker_glossary_file(frag_path)
+            if prefer_canon and rows:
+                for row in rows:
+                    tk = _norm_type(row.get("type", "terms"))
+                    rn = str(row.get("raw_name", "")).strip()
+                    if (tk, rn.lower()) in canon_map:
+                        row["translated_name"] = canon_map[(tk, rn.lower())]
+                    al_str = str(row.get("aliases", "")).strip()
+                    if al_str and tk in canon_raw_by_sec:
+                        kept_al = [
+                            a.strip() for a in al_str.split("|")
+                            if a.strip() and (a.strip().lower() == rn.lower() or a.strip().lower() not in canon_raw_by_sec[tk])
+                        ]
+                        row["aliases"] = "|".join(kept_al)
             if rows:
                 rt.record_relations(
                     tracker,
@@ -1267,6 +1317,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_mg.add_argument("--from-staging", action="store_true", help="Auto-load staged group CSVs from _agent_staging/glossary_groups/groups_manifest.json")
     p_mg.add_argument("--glossary", help="Target Canon Glossary path")
     p_mg.add_argument("--replace", action="store_true", help="Rebuild glossary instead of appending to existing")
+    p_mg.add_argument("--prefer-canon", dest="prefer_canon", action="store_true", default=None, help="Prefer existing canon translations on append (default: True)")
+    p_mg.add_argument("--no-prefer-canon", dest="prefer_canon", action="store_false", help="Disable canon-wins override on append")
     p_mg.set_defaults(func=cmd_merge_glossary)
 
     p_pc = sub.add_parser("prep-chapters", help="Prepare Worker Blocks with compressed glossary and relations")

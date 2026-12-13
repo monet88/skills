@@ -670,4 +670,40 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
     assert.equal(st.glossary.completed_chapters, 3);
     assert.equal(st.glossary.total_chapters, 3);
   });
+
+  test('Slice 8: merge-glossary --prefer-canon preserves existing canon across singular/plural types', { skip: !HAS_GLOSSARION && `Glossarion not found at ${GLOSSARION_ROOT}` }, async () => {
+    const wsDir = path.join(tmpRoot, 'canon-ws');
+    const glossaryPath = path.join(wsDir, 'Glossary', 'canon_glossary.csv');
+    fs.mkdirSync(path.dirname(glossaryPath), { recursive: true });
+    fs.writeFileSync(
+      glossaryPath,
+      [
+        'Glossary Columns: raw_name, translated_name, gender, description, subtype, translation_mode, aliases',
+        '',
+        '=== ORGANIZATIONS ===',
+        '* Azure Cloud Sect = Thanh Vân Tông: Main sect',
+        '',
+        '=== CHARACTERS ===',
+        '* Lin Feng = Lâm Phong [Male]: Protagonist',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+    const frag = path.join(tmpRoot, 'canon-frag.csv');
+    fs.writeFileSync(
+      frag,
+      [
+        'type,raw_name,translated_name,gender,description,subtype,translation_mode,aliases,relations',
+        'organization,Azure Cloud Sect,Bích Vân Tông,,Other sect,sect,translate,,',
+        'character,Lin Feng,Lâm Phụng,Male,Hero,cultivator,translate,,',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+    const mergeRes = await runHelper(['merge-glossary', '--workspace', wsDir, '--glossary', glossaryPath, '--inputs', `${frag}:1`, '--prefer-canon']);
+    assert.equal(mergeRes.json.ok, true);
+    const gText = fs.readFileSync(glossaryPath, 'utf8');
+    assert.match(gText, /\* Azure Cloud Sect = Thanh Vân Tông/);
+    assert.doesNotMatch(gText, /Bích Vân Tông/);
+    assert.match(gText, /\* Lin Feng = Lâm Phong/);
+    assert.doesNotMatch(gText, /Lâm Phụng/);
+  });
 });
