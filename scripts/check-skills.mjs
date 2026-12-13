@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkSelectorSnapshotAgainstSelectors } from './selector-snapshot-check.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -119,74 +120,16 @@ if (pythonCmd && pyFiles.length > 0) {
   }
 }
 
-// Anti-rot snapshot (#26): two-way agreement between the four skill selectors'
-// cited upstream trunks/names and the pinned offline snapshot
-// (scripts/selector-snapshot.json). Refresh procedure (re-derive from live
-// catalogs as a reviewed change; this check itself never uses the network):
-// docs/selector-snapshot-refresh.md
-let checkedSnapshot = 0;
-const snapshotPath = path.join(REPO_ROOT, 'scripts', 'selector-snapshot.json');
-const snapshotRel = 'scripts/selector-snapshot.json';
-const refreshDoc = 'docs/selector-snapshot-refresh.md';
-if (!fs.existsSync(snapshotPath)) {
-  errors.push(`${snapshotRel}: missing selector snapshot (see ${refreshDoc})`);
-} else {
-  let snapshot = null;
-  try {
-    snapshot = JSON.parse(fs.readFileSync(snapshotPath, 'utf8'));
-  } catch (err) {
-    errors.push(`${snapshotRel}: invalid JSON: ${err.message}`);
-  }
-  if (snapshot) {
-    const nameCandidate = /^-?[a-z0-9]+(?:-[a-z0-9]*)*\*?$/;
-    const trunkCandidate = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9.-]*$/;
-    for (const [sel, entry] of Object.entries(snapshot.selectors || {})) {
-      const rel = `skills/${sel}/SKILL.md`;
-      const full = path.join(REPO_ROOT, 'skills', sel, 'SKILL.md');
-      if (!fs.existsSync(full)) {
-        errors.push(`${rel}: listed in ${snapshotRel} but SKILL.md is missing`);
-        continue;
-      }
-      const text = fs.readFileSync(full, 'utf8');
-      const spans = [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1].trim());
-      const citedTrunks = new Set(spans.filter((s) => trunkCandidate.test(s)));
-      const citedNames = new Set(spans.filter((s) => nameCandidate.test(s)));
-      const requiredNames = new Set([
-        ...Object.values(entry.skills || {}).flat(),
-        ...(entry.prefixGlobs || []),
-        ...(entry.abbreviations || []),
-        ...(entry.folderTraps || []),
-      ]);
-      const accounted = new Set([...requiredNames, ...(entry.ignoredTokens || [])]);
-      checkedSnapshot += (entry.trunks || []).length + requiredNames.size;
-      for (const trunk of citedTrunks) {
-        if (!(entry.trunks || []).includes(trunk)) {
-          errors.push(`${rel}: cites trunk "${trunk}" not in ${snapshotRel} (see ${refreshDoc})`);
-        }
-      }
-      for (const name of citedNames) {
-        if (!accounted.has(name)) {
-          errors.push(`${rel}: cites name "${name}" not in ${snapshotRel} (see ${refreshDoc})`);
-        }
-      }
-      const present = (lit) => new RegExp(`(?<![a-z0-9-])${escapeRegex(lit)}(?![a-z0-9-])`).test(text);
-      for (const trunk of entry.trunks || []) {
-        if (!citedTrunks.has(trunk)) {
-          errors.push(`${rel}: snapshot trunk "${trunk}" is no longer cited (update selector and snapshot together; see ${refreshDoc})`);
-        }
-      }
-      for (const name of requiredNames) {
-        if (!present(name)) {
-          errors.push(`${rel}: snapshot name "${name}" is no longer cited (update selector and snapshot together; see ${refreshDoc})`);
-        }
-      }
-    }
-  }
-}
+// Anti-rot snapshot (#26, helper extracted #29): two-way agreement between
+// the four skill selectors' cited upstream trunks/names and the pinned
+// offline snapshot; logic lives in scripts/selector-snapshot-check.mjs.
+const snapshotCheckResult = checkSelectorSnapshotAgainstSelectors(REPO_ROOT);
+errors.push(...snapshotCheckResult.snapshotErrors);
+const checkedSnapshotEntryCount = snapshotCheckResult.checkedSnapshotEntryCount;
 
 if (errors.length > 0) {
   for (const e of errors) console.error(`ERROR: ${e}`);
   process.exit(1);
 }
 
-console.log(`check-skills PASS: ${checkedSkills} skills, ${checkedGlossaries} glossaries, ${mjsFiles.length} mjs, ${checkedPy}/${pyFiles.length} py, ${checkedSnapshot} snapshot entries`);
+console.log(`check-skills PASS: ${checkedSkills} skills, ${checkedGlossaries} glossaries, ${mjsFiles.length} mjs, ${checkedPy}/${pyFiles.length} py, ${checkedSnapshotEntryCount} snapshot entries (snapshot ${snapshotCheckResult.snapshotDate})`);

@@ -229,7 +229,7 @@ Rust: General counts corrected (19 beautiful-rust / 20 beautiful-cli-rust);
 `domain-*` hint added; pairing rationale made explicit; `rust-router` note added
 (not in defaults, reason stated).
 
-## Verification verdicts — all 8 former open items resolved (tickets #24–#28)
+## Verification verdicts — 7 verified + 1 accepted-risk (item 6) (tickets #24–#28; wording corrected #29)
 
 Each item below carries a final verdict; full evidence stays in the linked
 verification/smoke files (this section is the consolidated summary only).
@@ -247,10 +247,12 @@ verification/smoke files (this section is the consolidated summary only).
 
 Follow-up integration evidence (spec #23 closeout):
 
-- **Anti-rot snapshot check (#26):** `scripts/check-skills.mjs` now verifies the four
-  selectors two-way against the pinned offline snapshot
-  `scripts/selector-snapshot.json` (112 entries) on every `npm run check`; refresh
-  procedure in [`docs/selector-snapshot-refresh.md`](../selector-snapshot-refresh.md).
+- **Anti-rot snapshot check (#26; per-trunk attribution refactor #29):**
+  `scripts/selector-snapshot-check.mjs` (imported by `scripts/check-skills.mjs`)
+  verifies the four selectors two-way against the pinned offline snapshot
+  `scripts/selector-snapshot.json` (115 entries, attributed per trunk) on every
+  `npm run check`; refresh procedure in
+  [`docs/selector-snapshot-refresh.md`](../selector-snapshot-refresh.md).
 - **E2E smoke (#27):** all four selectors followed as written in fresh temp projects
   passed end-to-end (selection → project install → `skills ls` proof → representative
   change → prescribed gates); sole exception was Go `golangci-lint` blocked by a local
@@ -258,7 +260,8 @@ Follow-up integration evidence (spec #23 closeout):
   defect. See [`skill-selectors-smoke.md`](skill-selectors-smoke.md).
 - **Red case re-demonstrated (#28):** mutated `golang-how-to` → `golang-how-t0` in
   `skills/go-skill-selector/SKILL.md` → `npm run check` exit 1 (name not in snapshot +
-  snapshot name no longer cited) → reverted → green (112 snapshot entries).
+  snapshot name no longer cited) → reverted → green (112 snapshot entries at #28;
+  115 after the #29 per-trunk refactor, red cases re-demonstrated there).
 
 ## Primary sources
 

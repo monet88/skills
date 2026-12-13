@@ -30,8 +30,8 @@ Before starting any Rust work in any repo (new tool, new crate, new feature, new
 6. **After edits, run the gates** and report results per gate: `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test`. If a gate isn't configured in the repo, say so — don't claim clean on a red gate.
 7. **Done when**: `npx -y skills ls` shows every selected skill under Project Skills, gate results are reported, and you report the final list with a one-line why for each.
 
-`rust-router` exists in the actionbook catalog as an all-Rust router; it is not in the defaults — its catch-all priority competes with the m-skills' error-code triggers. Add it only if the repo already uses it.
+`actionbook/rust-skills` `rust-router` exists in the actionbook catalog as an all-Rust router; it is not in the defaults — its catch-all priority competes with the m-skills' error-code triggers. Add it only if the repo already uses it.
 
-`trailofbits/skills` `rust-review` is skipped deliberately: it is a plugin-coupled security audit (installed via `skills add` it lands as `SKILL.md` alone, stranding its `rust-review:*` subagents, `prompts/clusters/`, and `scripts/`), its name collides with beautiful-rust's `rust-review` above, and `unsafe-checker` + Facta `rust-review`/`cli-rust-review` already cover this selector's review layer.
+`trailofbits/skills` `rust-review` is skipped deliberately: it is a plugin-coupled security audit (installed via `skills add` it lands as `SKILL.md` alone, stranding its `rust-review:*` subagents, `prompts/clusters/`, and `scripts/`), its name collides with beautiful-rust's `rust-review` above, and unsafe-checker + Facta rust-review/cli-rust-review already cover this selector's review layer.
 
 Selection bar: when in doubt between a skill and skipping it, skip — wrong domain skills dilute attention more than a missing one costs; the task can re-trigger this selector later.

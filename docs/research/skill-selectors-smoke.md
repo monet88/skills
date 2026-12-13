@@ -23,7 +23,7 @@ Python 3.13.12, `uv 0.12.18`, Node v24.22.3 / npm 11.21.2, `cargo 1.100.1`.
 All four toolchains present; nothing was faked. Raw logs: `F:\Temp\opencode\smoke27\logs\`
 (not committed).
 
-## Go — PASS (one gate blocked by local toolchain mismatch, honestly reported)
+## Go — PASS (golangci-lint gate demonstrated in the #29 rerun; see addendum)
 
 - **Restate:** small stdlib-only Go CLI greeting tool (`-name` flag, exit 2 on blank name).
 - **Catalog (Step 2):** `npx -y skills add samber/cc-skills-golang --list` → exit 0, 46 skills.
@@ -50,9 +50,11 @@ All four toolchains present; nothing was faked. Raw logs: `F:\Temp\opencode\smok
     after lowering the directive to `go 1.25` — `could not load export data: internal error in importing "internal/goarch", export data version 4 is greater than maximum supported version 2`.
     Local `golangci-lint v1.64.8` (built go1.25.5) is incompatible with the go1.27 toolchain.
     Reported as gate-not-run, not clean — per selector's own honesty rule.
+    (#29 rerun below demonstrates this gate PASS with `GOTOOLCHAIN=go1.25.5`.)
   - `go test ./...` → `ok smoke/greet`, exit 0. `go run . -name world` → `hello, world`.
 - **Verdict:** Selector followable as written end-to-end. The only red gate is a local
   binary/toolchain version mismatch, not a selector defect; no selector correction forced.
+  Superseded by the #29 addendum: the lint gate is now demonstrated PASS.
 
 ## Python — PASS
 
@@ -156,7 +158,7 @@ None. No selector instruction failed, misled, or could not be followed as writte
 
 | Ecosystem | Selection | Project-scope install proof | Change | Prescribed gates | Verdict |
 |---|---|---|---|---|---|
-| Go | defaults + `golang-cli` (9) | `skills ls`: 9/9 | CLI greeting tool + tests | gofmt ✓, vet ✓, test ✓, golangci-lint ✗ (local binary vs go1.27) | PASS (lint env-blocked) |
+| Go | defaults + `golang-cli` (9) | `skills ls`: 9/9 | CLI greeting tool + tests | gofmt ✓, vet ✓, test ✓, golangci-lint ✗ in #27 (local binary vs go1.27), ✓ in #29 rerun | PASS (lint demonstrated #29) |
 | Python | facta pair + `uv`/`ruff` + `modern-python` (5) | `skills ls`: 5/5 | package + tests | ruff check ✓, ruff format ✓, pytest ✓, type checker not configured | PASS |
 | React | vercel pair + `react-doctor` (3) | `skills ls`: 3/3 | `tone` prop on Button | react-doctor 100/100 ✓ | PASS |
 | Rust | defaults + `domain-cli` (9) | `skills ls`: 9/9 (at crate root) | CLI crate + tests | fmt ✓, clippy ✓, test ✓ | PASS |
@@ -164,3 +166,35 @@ None. No selector instruction failed, misled, or could not be followed as writte
 Every selector's Done criterion (`skills ls` shows selected skills under Project
 Skills + per-gate honest reporting) was satisfiable exactly as written in all four
 fresh projects.
+
+## Addendum (#29 reruns, 2026-12-13): Go lint gate + Python final-wording pass
+
+Follow-up to the code-review findings on spec #23. Both reruns in fresh temp
+projects under `F:\Temp\opencode\smoke29-*` (not committed).
+
+**Go — golangci-lint gate now demonstrated PASS.** The #27 block was purely a
+toolchain mismatch: local `golangci-lint v1.64.8` is built with go1.25.5 while
+the default toolchain is go1.27.0. Rerun: minimal stdlib greeting project
+(`go.mod` directive `go 1.25.0`) with `GOTOOLCHAIN=go1.25.5` (downloads/uses
+the toolchain matching the linter binary). Results: `go version` → go1.25.5;
+`gofmt -w .` clean; `go vet ./...` exit 0; `go test ./...` → `ok smoke/greet`,
+exit 0; `golangci-lint run ./...` → **exit 0, no findings**. The Go verdict
+above is therefore upgraded from "PASS (lint env-blocked)" to PASS with the
+lint gate demonstrated; no selector text change was forced (the selector's
+gate step already prescribes `golangci-lint run`).
+
+**Python — minimal smoke rerun following the FINAL selector text** (post-#26
+audit wording, which the #27 Python pass predated). Greenfield stdlib
+greeting package `smoke-greet` in `F:\Temp\opencode\smoke29-python`: selection
+per final text (`Facta-Dev/beautiful-python`: `python-best-practices` +
+`python-review`; `astral-sh/agent-plugins`: `uv` + `ruff`;
+`trailofbits/skills`: `modern-python`), project-level installs all exit 0
+(2/2/1 skills; audit tables showed Safe/Low with no FAIL lines, so the final
+Step-5 "report any FAIL / never `--bypass-audit` silently" wording required
+no action). `skills ls` lists all 5 under Project Skills with correct
+sources. Change: `src/smoke_greet/__init__.py` + tests, dev deps via uv,
+`[tool.ruff] extend-exclude = [".agents"]` per selector note. Gates:
+`uv run ruff check` → `All checks passed!`; `uv run ruff format --check` →
+`2 files already formatted` (after one `ruff format` apply fixing CRLF
+introduced by the setup script); `uv run python -m pytest -q` → `2 passed`.
+Verdict: PASS under the final wording; no selector correction forced.
