@@ -28,6 +28,6 @@ Before starting any Go work in any repo (new tool, new module, new feature, new 
 6. **After edits, run the gates** the installed skills prescribe and report results per gate: `gofmt -l .`, `go vet ./...`, `golangci-lint run` (project config; if none is configured, say so — don't claim clean), `go test ./...`.
 7. **Done when**: `npx -y skills ls` shows every selected skill under Project Skills, the gate output (or "not configured: <gate>") is reported, and you report the final list with a one-line why for each.
 
-`golang-how-to` is the set's own orchestrator: once installed it re-routes follow-up Go tasks to further skills in the set, so later tasks may only need a `skills ls` check instead of a full re-selection.
+`samber/cc-skills-golang`'s `golang-how-to` is the set's own orchestrator: once installed it re-routes follow-up Go tasks to further skills in the set, so later tasks may only need a `skills ls` check instead of a full re-selection.
 
 Selection bar: when in doubt between a skill and skipping it, skip — wrong domain skills dilute attention more than a missing one costs; the task can re-trigger this selector later.

@@ -1,228 +1,256 @@
 {
   "snapshotDate": "2026-12-13",
   "refreshDoc": "docs/selector-snapshot-refresh.md",
+  "ignoredTokens": [
+    "-y"
+  ],
   "selectors": {
     "go-skill-selector": {
       "trunks": [
-        "samber/cc-skills-golang",
-        "Facta-Dev/beautiful-go"
-      ],
-      "skills": {
-        "samber/cc-skills-golang": [
-          "golang-how-to",
-          "golang-error-handling",
-          "golang-concurrency",
-          "golang-safety",
-          "golang-testing",
-          "golang-code-style",
-          "golang-naming",
-          "golang-lint",
-          "golang-grpc",
-          "golang-graphql",
-          "golang-swagger",
-          "golang-database",
-          "golang-cli"
-        ],
-        "Facta-Dev/beautiful-go": [
-          "go-port",
-          "go-best-practices",
-          "go-review"
-        ]
-      },
-      "prefixGlobs": [
-        "golang-samber-*",
-        "golang-spf13-*",
-        "golang-uber-*"
-      ],
-      "abbreviations": [],
-      "folderTraps": [],
-      "ignoredTokens": [
-        "-y"
+        {
+          "trunk": "samber/cc-skills-golang",
+          "skills": [
+            "golang-how-to",
+            "golang-error-handling",
+            "golang-concurrency",
+            "golang-safety",
+            "golang-testing",
+            "golang-code-style",
+            "golang-naming",
+            "golang-lint",
+            "golang-grpc",
+            "golang-graphql",
+            "golang-swagger",
+            "golang-database",
+            "golang-cli"
+          ],
+          "prefixGlobs": [
+            "golang-samber-*",
+            "golang-spf13-*",
+            "golang-uber-*"
+          ]
+        },
+        {
+          "trunk": "Facta-Dev/beautiful-go",
+          "skills": [
+            "go-port",
+            "go-best-practices",
+            "go-review"
+          ]
+        }
       ]
     },
     "python-skill-selector": {
-      "trunks": [
-        "Facta-Dev/beautiful-python",
-        "astral-sh/agent-plugins",
-        "trailofbits/skills",
-        "getsentry/skills",
-        "wdm0006/python-skills",
-        "pydantic/skills",
-        "fastapi/fastapi",
-        "fastapi/sqlmodel",
-        "fastapi/asyncer",
-        "fastapi/typer",
-        "vintasoftware/django-ai-plugins",
-        "polars-inc/skills"
-      ],
-      "skills": {
-        "Facta-Dev/beautiful-python": [
-          "python-best-practices",
-          "python-review",
-          "python-port"
-        ],
-        "astral-sh/agent-plugins": [
-          "uv",
-          "ruff",
-          "ty"
-        ],
-        "trailofbits/skills": [
-          "modern-python",
-          "property-based-testing"
-        ],
-        "getsentry/skills": [
-          "secret-serialization",
-          "django-access-review",
-          "django-perf-review"
-        ],
-        "wdm0006/python-skills": [
-          "designing-python-apis"
-        ],
-        "pydantic/skills": [
-          "pydantic"
-        ],
-        "fastapi/fastapi": [
-          "fastapi"
-        ],
-        "fastapi/sqlmodel": [
-          "sqlmodel"
-        ],
-        "fastapi/asyncer": [
-          "asyncer"
-        ],
-        "fastapi/typer": [
-          "typer"
-        ],
-        "vintasoftware/django-ai-plugins": [
-          "django-expert",
-          "django-safe-migration",
-          "django-reviewer"
-        ],
-        "polars-inc/skills": [
-          "polars"
-        ]
-      },
-      "prefixGlobs": [],
-      "abbreviations": [],
-      "folderTraps": [
-        "api-design"
-      ],
       "ignoredTokens": [
-        "-y",
         "attrs",
         "dataclass",
         "mypy",
         "pyright",
         "pytest",
         "trailofbits"
+      ],
+      "trunks": [
+        {
+          "trunk": "Facta-Dev/beautiful-python",
+          "skills": [
+            "python-best-practices",
+            "python-review",
+            "python-port"
+          ]
+        },
+        {
+          "trunk": "astral-sh/agent-plugins",
+          "skills": [
+            "uv",
+            "ruff",
+            "ty"
+          ]
+        },
+        {
+          "trunk": "trailofbits/skills",
+          "skills": [
+            "modern-python",
+            "property-based-testing"
+          ]
+        },
+        {
+          "trunk": "getsentry/skills",
+          "skills": [
+            "secret-serialization",
+            "django-access-review",
+            "django-perf-review"
+          ]
+        },
+        {
+          "trunk": "wdm0006/python-skills",
+          "skills": [
+            "designing-python-apis"
+          ],
+          "folderTraps": [
+            "api-design"
+          ]
+        },
+        {
+          "trunk": "pydantic/skills",
+          "skills": [
+            "pydantic"
+          ]
+        },
+        {
+          "trunk": "fastapi/fastapi",
+          "skills": [
+            "fastapi"
+          ]
+        },
+        {
+          "trunk": "fastapi/sqlmodel",
+          "skills": [
+            "sqlmodel"
+          ]
+        },
+        {
+          "trunk": "fastapi/asyncer",
+          "skills": [
+            "asyncer"
+          ]
+        },
+        {
+          "trunk": "fastapi/typer",
+          "skills": [
+            "typer"
+          ]
+        },
+        {
+          "trunk": "vintasoftware/django-ai-plugins",
+          "skills": [
+            "django-expert",
+            "django-safe-migration",
+            "django-reviewer"
+          ]
+        },
+        {
+          "trunk": "polars-inc/skills",
+          "skills": [
+            "polars"
+          ]
+        }
       ]
     },
     "react-skill-selector": {
-      "trunks": [
-        "vercel-labs/agent-skills",
-        "millionco/react-doctor",
-        "vercel/next.js",
-        "miqdadbadjuber/anti-slop"
-      ],
-      "skills": {
-        "vercel-labs/agent-skills": [
-          "vercel-react-best-practices",
-          "vercel-composition-patterns",
-          "deploy-to-vercel",
-          "vercel-react-native-skills",
-          "vercel-react-view-transitions",
-          "vercel-cli-with-tokens",
-          "writing-guidelines",
-          "vercel-optimize",
-          "web-design-guidelines"
-        ],
-        "millionco/react-doctor": [
-          "react-doctor",
-          "improve-react",
-          "improve-threejs",
-          "performance"
-        ],
-        "vercel/next.js": [
-          "next-performance",
-          "next-bundle-optimizer",
-          "next-cache-components-adoption",
-          "next-partial-prefetching-adoption",
-          "next-dev-loop"
-        ],
-        "impeccable (npm CLI)": [
-          "impeccable"
-        ],
-        "miqdadbadjuber/anti-slop": [
-          "antislop",
-          "antislop-ui",
-          "antislop-copywriting",
-          "antislop-human",
-          "antislop-layoutmobile",
-          "antislop-code",
-          "antislop-pixel"
-        ]
-      },
-      "prefixGlobs": [],
-      "abbreviations": [
-        "-optimizer"
-      ],
-      "folderTraps": [],
       "ignoredTokens": [
-        "-y",
         "agents",
         "codex",
         "document"
+      ],
+      "trunks": [
+        {
+          "trunk": "vercel-labs/agent-skills",
+          "skills": [
+            "vercel-react-best-practices",
+            "vercel-composition-patterns",
+            "vercel-react-native-skills",
+            "vercel-react-view-transitions",
+            "vercel-cli-with-tokens",
+            "writing-guidelines",
+            "vercel-optimize",
+            "web-design-guidelines"
+          ],
+          "proseCitations": [
+            "deploy-to-vercel"
+          ]
+        },
+        {
+          "trunk": "millionco/react-doctor",
+          "skills": [
+            "react-doctor",
+            "improve-react",
+            "improve-threejs",
+            "performance"
+          ]
+        },
+        {
+          "trunk": "vercel/next.js",
+          "skills": [
+            "next-performance",
+            "next-bundle-optimizer",
+            "next-cache-components-adoption",
+            "next-cache-components-optimizer",
+            "next-partial-prefetching-adoption",
+            "next-partial-prefetching-optimizer",
+            "next-dev-loop"
+          ]
+        },
+        {
+          "trunk": "impeccable (npm CLI)",
+          "skills": [
+            "impeccable"
+          ]
+        },
+        {
+          "trunk": "miqdadbadjuber/anti-slop",
+          "skills": [
+            "antislop",
+            "antislop-ui",
+            "antislop-copywriting",
+            "antislop-human",
+            "antislop-layoutmobile",
+            "antislop-code",
+            "antislop-pixel"
+          ]
+        }
       ]
     },
     "rust-skill-selector": {
-      "trunks": [
-        "actionbook/rust-skills",
-        "Facta-Dev/beautiful-cli-rust",
-        "Facta-Dev/beautiful-rust",
-        "trailofbits/skills"
-      ],
-      "skills": {
-        "actionbook/rust-skills": [
-          "m01-ownership",
-          "m03-mutability",
-          "m04-zero-cost",
-          "m06-error-handling",
-          "m07-concurrency",
-          "m15-anti-pattern",
-          "unsafe-checker",
-          "coding-guidelines",
-          "domain-cli",
-          "domain-web",
-          "domain-cloud-native",
-          "domain-embedded",
-          "domain-ml",
-          "domain-fintech",
-          "domain-iot",
-          "rust-router"
-        ],
-        "Facta-Dev/beautiful-rust": [
-          "rust-port",
-          "rust-review",
-          "rust-best-practices"
-        ],
-        "Facta-Dev/beautiful-cli-rust": [
-          "cli-rust-best-practices",
-          "cli-rust-review",
-          "cli-rust-port"
-        ],
-        "trailofbits/skills": [
-          "rust-review"
-        ]
-      },
-      "prefixGlobs": [],
-      "abbreviations": [],
-      "folderTraps": [],
       "ignoredTokens": [
-        "-y",
         "beautiful-cli-rust",
         "beautiful-rust",
         "m01",
         "m15"
+      ],
+      "trunks": [
+        {
+          "trunk": "actionbook/rust-skills",
+          "skills": [
+            "m01-ownership",
+            "m03-mutability",
+            "m04-zero-cost",
+            "m06-error-handling",
+            "m07-concurrency",
+            "m15-anti-pattern",
+            "unsafe-checker",
+            "coding-guidelines",
+            "domain-cli",
+            "domain-web",
+            "domain-cloud-native",
+            "domain-embedded",
+            "domain-ml",
+            "domain-fintech",
+            "domain-iot",
+            "rust-router"
+          ]
+        },
+        {
+          "trunk": "Facta-Dev/beautiful-rust",
+          "skills": [
+            "rust-port",
+            "rust-review",
+            "rust-best-practices"
+          ]
+        },
+        {
+          "trunk": "Facta-Dev/beautiful-cli-rust",
+          "skills": [
+            "cli-rust-best-practices",
+            "cli-rust-review",
+            "cli-rust-port"
+          ]
+        },
+        {
+          "trunk": "trailofbits/skills",
+          "skills": [
+            "rust-review"
+          ]
+        }
       ]
     }
   }
