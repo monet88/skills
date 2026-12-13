@@ -1,0 +1,229 @@
+{
+  "snapshotDate": "2026-12-13",
+  "refreshDoc": "docs/selector-snapshot-refresh.md",
+  "selectors": {
+    "go-skill-selector": {
+      "trunks": [
+        "samber/cc-skills-golang",
+        "Facta-Dev/beautiful-go"
+      ],
+      "skills": {
+        "samber/cc-skills-golang": [
+          "golang-how-to",
+          "golang-error-handling",
+          "golang-concurrency",
+          "golang-safety",
+          "golang-testing",
+          "golang-code-style",
+          "golang-naming",
+          "golang-lint",
+          "golang-grpc",
+          "golang-graphql",
+          "golang-swagger",
+          "golang-database",
+          "golang-cli"
+        ],
+        "Facta-Dev/beautiful-go": [
+          "go-port",
+          "go-best-practices",
+          "go-review"
+        ]
+      },
+      "prefixGlobs": [
+        "golang-samber-*",
+        "golang-spf13-*",
+        "golang-uber-*"
+      ],
+      "abbreviations": [],
+      "folderTraps": [],
+      "ignoredTokens": [
+        "-y"
+      ]
+    },
+    "python-skill-selector": {
+      "trunks": [
+        "Facta-Dev/beautiful-python",
+        "astral-sh/agent-plugins",
+        "trailofbits/skills",
+        "getsentry/skills",
+        "wdm0006/python-skills",
+        "pydantic/skills",
+        "fastapi/fastapi",
+        "fastapi/sqlmodel",
+        "fastapi/asyncer",
+        "fastapi/typer",
+        "vintasoftware/django-ai-plugins",
+        "polars-inc/skills"
+      ],
+      "skills": {
+        "Facta-Dev/beautiful-python": [
+          "python-best-practices",
+          "python-review",
+          "python-port"
+        ],
+        "astral-sh/agent-plugins": [
+          "uv",
+          "ruff",
+          "ty"
+        ],
+        "trailofbits/skills": [
+          "modern-python",
+          "property-based-testing"
+        ],
+        "getsentry/skills": [
+          "secret-serialization",
+          "django-access-review",
+          "django-perf-review"
+        ],
+        "wdm0006/python-skills": [
+          "designing-python-apis"
+        ],
+        "pydantic/skills": [
+          "pydantic"
+        ],
+        "fastapi/fastapi": [
+          "fastapi"
+        ],
+        "fastapi/sqlmodel": [
+          "sqlmodel"
+        ],
+        "fastapi/asyncer": [
+          "asyncer"
+        ],
+        "fastapi/typer": [
+          "typer"
+        ],
+        "vintasoftware/django-ai-plugins": [
+          "django-expert",
+          "django-safe-migration",
+          "django-reviewer"
+        ],
+        "polars-inc/skills": [
+          "polars"
+        ]
+      },
+      "prefixGlobs": [],
+      "abbreviations": [],
+      "folderTraps": [
+        "api-design"
+      ],
+      "ignoredTokens": [
+        "-y",
+        "attrs",
+        "dataclass",
+        "mypy",
+        "pyright",
+        "pytest",
+        "trailofbits"
+      ]
+    },
+    "react-skill-selector": {
+      "trunks": [
+        "vercel-labs/agent-skills",
+        "millionco/react-doctor",
+        "vercel/next.js",
+        "miqdadbadjuber/anti-slop"
+      ],
+      "skills": {
+        "vercel-labs/agent-skills": [
+          "vercel-react-best-practices",
+          "vercel-composition-patterns",
+          "deploy-to-vercel",
+          "vercel-react-native-skills",
+          "vercel-react-view-transitions",
+          "vercel-cli-with-tokens",
+          "writing-guidelines",
+          "vercel-optimize",
+          "web-design-guidelines"
+        ],
+        "millionco/react-doctor": [
+          "react-doctor",
+          "improve-react",
+          "improve-threejs",
+          "performance"
+        ],
+        "vercel/next.js": [
+          "next-performance",
+          "next-bundle-optimizer",
+          "next-cache-components-adoption",
+          "next-partial-prefetching-adoption",
+          "next-dev-loop"
+        ],
+        "impeccable (npm CLI)": [
+          "impeccable"
+        ],
+        "miqdadbadjuber/anti-slop": [
+          "antislop",
+          "antislop-ui",
+          "antislop-copywriting",
+          "antislop-human",
+          "antislop-layoutmobile",
+          "antislop-code",
+          "antislop-pixel"
+        ]
+      },
+      "prefixGlobs": [],
+      "abbreviations": [
+        "-optimizer"
+      ],
+      "folderTraps": [],
+      "ignoredTokens": [
+        "-y",
+        "agents",
+        "codex",
+        "document"
+      ]
+    },
+    "rust-skill-selector": {
+      "trunks": [
+        "actionbook/rust-skills",
+        "Facta-Dev/beautiful-cli-rust",
+        "Facta-Dev/beautiful-rust",
+        "trailofbits/skills"
+      ],
+      "skills": {
+        "actionbook/rust-skills": [
+          "m01-ownership",
+          "m03-mutability",
+          "m04-zero-cost",
+          "m06-error-handling",
+          "m07-concurrency",
+          "m15-anti-pattern",
+          "unsafe-checker",
+          "coding-guidelines",
+          "domain-cli",
+          "domain-web",
+          "domain-cloud-native",
+          "domain-embedded",
+          "domain-ml",
+          "domain-fintech",
+          "domain-iot",
+          "rust-router"
+        ],
+        "Facta-Dev/beautiful-rust": [
+          "rust-port",
+          "rust-review",
+          "rust-best-practices"
+        ],
+        "Facta-Dev/beautiful-cli-rust": [
+          "cli-rust-best-practices",
+          "cli-rust-review",
+          "cli-rust-port"
+        ],
+        "trailofbits/skills": [
+          "rust-review"
+        ]
+      },
+      "prefixGlobs": [],
+      "abbreviations": [],
+      "folderTraps": [],
+      "ignoredTokens": [
+        "-y",
+        "beautiful-cli-rust",
+        "beautiful-rust",
+        "m01",
+        "m15"
+      ]
+    }
+  }
+}

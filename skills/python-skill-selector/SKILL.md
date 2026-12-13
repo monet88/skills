@@ -43,7 +43,7 @@ Before starting any Python work in any repo (new project, script, package, featu
      - Django: `vintasoftware/django-ai-plugins` (`django-expert` for general Django/DRF work — models, views, serializers, tests; `django-safe-migration` for PostgreSQL migrations; `django-reviewer` for a review pass after Django changes) and `getsentry/skills` (`django-access-review` for auth/IDOR review; `django-perf-review` for N+1/ORM performance review).
      - Tabular data (`polars-inc/skills`): `polars` **only** when the repo uses Polars (its prompt claims all Python data work; skip on pandas/stdlib repos).
 4. **Check installed**: `npx -y skills ls`. Skip already-installed matches.
-5. **Install the rest project-level** — space-separated per repo, or one skill per call (comma-separated `-s "a,b"` fails with `SKILLS_NO_MATCHING_SKILLS`). If the installer prints a security-audit FAIL for a skill, report it before proceeding; never pass `--bypass-audit` silently:
+5. **Install the rest project-level** — space-separated per repo, or one skill per call (comma-separated `-s "a,b"` fails with `SKILLS_NO_MATCHING_SKILLS`). The installer auto-proceeds past a security-audit FAIL in `-y`/non-interactive runs (verified: polars Snyk CRITICAL still installed, exit 0) — so report any FAIL you see in the final report, or pre-check the skill's `skills.sh/<owner>/<repo>/<skill>/security` page before installing; never pass `--bypass-audit` silently:
 
    ```
    npx -y skills add <owner>/<repo> --skill "<skill-1>" "<skill-2>" -y
