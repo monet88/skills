@@ -22,6 +22,7 @@ Select the mode supported by the source and user preference:
 - Never append invented CJK characters or parenthetical glosses inside `translated_name` (e.g., never `Khung Lâu (Lầu Cúi Đầu)`). "Do not fabricate Hanja/Hanzi" forbids inventing CJK characters or claiming verified historical etymology — it never forbids reconstructing English-calqued proper nouns into Hán-Việt or picking a consistent project-local Hán-Việt name.
 - Keep `raw_name` source-faithful and store confirmed Romaja/pinyin/Hangul/English variants in `aliases` (`|`), never in running Vietnamese prose.
 - **Contextual Sino-Korean check (unhyphenated / single / frontier names):** Verify actual Hangul/Hanja or context first; do not assume minority/borderland characters are Sino-origin. When Sino-Korean origin is supported, map syllables coherently to Hán-Việt; flag provisional readings only in optional `description`, never as verified Hanja.
+- **Hangul homonym disambiguation (no Hanja):** When raw Hangul lacks Hanja (e.g., `천` = Thiên/Tuyền/Thiên(1000), `화` = Hỏa/Hoa/Hóa), select the Hán-Việt reading from sect, realm, element, or collocation context and lock it consistently across the book without fabricating Hanja.
 
 ## 2. English-Calqued Proper Noun Reconstruction (2–4 Syllable Head-Final)
 
