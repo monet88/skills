@@ -21,6 +21,14 @@ Every Docln action is a plain HTTP form (session cookie + `X-XSRF-TOKEN`) — **
 
 Verified live 2026-12-04 on series 28062, 12/12 commands (login, list, chapters, create-series fields, create-volume, upload-cover — cover re-encoded to webp by Docln, upload-batch, upload-range full-skip over 806-1065, update-chapter roundtrip, update-series no-op, reorder, delete-volume via `POST /action/book/destroy`). Global throttle 1.2 s/request and 429 backoff (20 s → 40 s) built in; Docln rate-limits bursts hard, so keep the ≥3.8 s gap between batch uploads (`upload-range` handles it). The Chromix flow below is the legacy fallback and documents the endpoint contracts.
 
+### 0.1 Management service: `scripts/hako-api.js` (port 8792)
+
+Same shape as `bookkor-api.js`: persistent JSON service wrapping `docln-api.js` — use it when an agent wants endpoint calls with job polling instead of one-shot CLI invocations. Docs: `scripts/hako-api.README.md`.
+
+- CRUD: `POST /series` (create, config inline), `POST /series/:id/cover {path}`, `POST /series/:id/volume {title}`, `POST /book/:id/upload-batch {path}`, `POST /chapter/:id/update {path}`, `POST /series/:id/upload-range {dir,start,end}`, `POST /series/:id/reorder` — the two range/reorder ops are **pollable jobs** (`GET /job/:id` → `{status,done,total,results[]}`); only **1 mutating job at a time** (409 otherwise).
+- `GET /diff/:bookId?dir=<folder>` — local `chapter-N.txt` vs Docln: `missingOnDocln` / `missingLocal` (first step of any "bổ chương" flow: build batches only from `missingOnDocln`).
+- **Chapter delete contract (probed 2026-12-13, not fired live):** `GET /action/chapter/<id>/delete` renders the modal with `_token` + `chapter_id` → `POST /action/chapter/destroy` (same pattern as volume destroy). Exposed as `DELETE /chapter/:chapterId` **requiring `{"confirm":"yes"}`**; volume delete is `DELETE /volume/:bookId` with the same guard. The forward-only rule below still applies.
+
 ## 1. Transport: Chromix CDP (legacy fallback)
 
 The browser flow (needed only when NOT using the §0 API) goes through `scripts/chromix-launcher.js`:
@@ -62,7 +70,7 @@ Legacy per-novel scripts (all have constants hardcoded at the top — edit befor
 
 ## Cautions
 
-- Rate limits: Docln returns 429 "Too Many Attempts." — wait 20 s and retry; keep ≥3.8 s between batch uploads.
-- Never delete volumes/chapters on Docln to "fix" an upload; upload corrects forward only.
+- Rate limits: Docln returns 429 "Too Many Attempts." — wait 20 s and retry; keep ≥3.8 s between batch uploads (or just use `docln-api.js`/`hako-api.js`, which handle both).
+- Never delete volumes/chapters on Docln to "fix" an upload; upload corrects forward only. (Verified delete endpoints exist — `POST /action/book/destroy`, `POST /action/chapter/destroy` — but reserve them for intentional removals, never as an upload correction.)
 - `docln-series.json` doubles as config for `novel.monet.uno` (`cf-upload.js`) — keep `slug` pinned there.
 - Chapters publish instantly (no moderation queue); double-check the target series ID before the first batch.
