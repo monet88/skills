@@ -39,7 +39,7 @@ Standard custom fields (`D:\Novel-Translate\config.json` default: `description`,
 
 ## 3. Identity, Gender, Deduplication & Rejection Contract
 
-- **Identity before gender:** Resolve canonical character identity first; emit at most one `character` row per person. Never split a character into two rows for conflicting gender evidence — keep one row and follow `{gender_instruction}` (empty/unknown) when unresolved.
+- **Identity before gender:** Resolve canonical character identity first; emit at most one `character` row per person. Never split a character into two rows for conflicting gender evidence — keep one row and follow `{gender_instruction}` (empty/unknown) when unresolved. For shared titles/ranks applied to multiple people of mixed genders, set `Exclude Gender Column` (`decision: "exclude"` via GUI or `glossarion --json glossary gender -i <glossary.csv> --raw-name "<name>" --decision exclude`) so the `Gender` column stays blank.
 - **Full names, homonyms & near-homonyms:** Keep full personal names as one canonical character row (do not split surnames into standalone people). Allow duplicate `raw_name` rows only for proven distinct homonymous characters, keep distinct near-homonyms (e.g., `Edric` vs. `Eldrick`, `Gidwin` vs. `Godwin`) separate unless identity is verified in context, and avoid assigning two distinct characters identical `translated_name` values (prevents downstream homonym collision in `glossarion glossary clean`).
 - **Existing canon:** Reuse approved canon only when actually supplied in the request; Glossarion merges prior rows post-extraction and does not inject the full database into every extraction call.
 - **Hard rejections:** Reject complete sentences, dialogue lines, ordinary pronouns, unnamed extras, generic descriptive role phrases (`innkeeper`, `guard`, `courtesan`, `servant`), bare standalone titles/honorifics without a proper noun or institution (`Sect Leader`, `Elder`, `Young Master`, `Lord`, `Master`, `Captain`), generic common nouns, ordinary actions, temporary descriptions, and prose fragments. Retain named techniques/skills/items even when they contain verbs.
@@ -48,7 +48,7 @@ Standard custom fields (`D:\Novel-Translate\config.json` default: `description`,
 
 Generate **only** on explicit request. Glossarion's built-in `DEFAULT_GLOSSARY_REFINEMENT_SYSTEM_PROMPT` (`glossary_refinement.py`) already handles CSV formatting, delimiter, column order, and no-header output.
 
-Available placeholders: `{entries}` (preferred in User Prompt), `{fields}`, `{fields1}`, `{columns}`, `{chunk_index}`, `{total_chunks}`.
+Available placeholders: `{entries}` (preferred in User Prompt), `{fields}`, `{fields1}`, `{columns}`, `{chunk_index}`, `{total_chunks}`, and built-in `{surname_tracking_instruction}` (refinement-only; expands when a `surnames` entry type is enabled — starting in `Glossarion v9.15.30+`, `surnames` defaults off on fresh configs and placeholder `@conditions` can be inspected/edited via `glossarion --json config placeholders` or `config set --surnames/--no-surnames`).
 
 Keep the User Prompt strictly project-specific and semantic:
 - Canonical identity & conservative duplicate merging (preserving distinct homonyms and full personal names)
