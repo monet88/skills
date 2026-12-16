@@ -74,6 +74,8 @@ glossarion --json config placeholders --name surname_tracking_instruction --cond
 ```
 
 For concurrent runs alongside the GUI or another CLI job, pass `--instance 2` to isolate `Payloads/` and API key pools. Under `--json`, stdout emits only JSON while progress logs go to stderr.
+- **agx Gemini Web (`config-agx.json`):** Launch foreground `agx gateway start -e low --feature-mode chat` inside a persistent daemon (`IsDaemon: true`; `--daemon` exits on Windows ephemeral shells and omitting `-e low --feature-mode chat` defaults to slow `effort=high` `remy` agent mode), then run `--parallel-chapters 1 --delay "2-4" --context-mode off` with `"request_merging_enabled": false`.
+- **Scattered gap recovery (`>= 3` chapters):** When intermediate chapters are already `completed` on disk, delete the bad stub files/progress entries and run one `-r "first-last"` pass instead of a comma list so EPUB/glossary setup runs once.
 
 ## 5. Do Not Do Without Explicit User Approval
 
