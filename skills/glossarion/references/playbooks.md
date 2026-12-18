@@ -209,11 +209,12 @@ Use as the **default workflow** for translating novels: combine coding-agent quo
    # persistent daemon (IsDaemon: true), never --daemon / Start-Process on Windows
    agx gateway start -e low --feature-mode chat
    # gate every chunk; --heal runs `agx login --cdp -y` once on stub/slow
-   python -X utf8 <glossarion_skill_dir>/scripts/agx_canary.py --chapter "D:\novtales-node\<slug>\chapter-<A>.txt" --heal
+   python -X utf8 <glossarion_skill_dir>/scripts/agx_canary.py --chapter "D:\novtales-node\<slug>\chapter-<A>.txt" --system-file "D:\novtales-node\<slug>\system_prompt.md" --heal
    glossarion novel translate -i <epub> -g <glossary.csv> -c "D:\Novel-Translate\config-agx.json" -m agx/gemini-4-hydrogen --prompt-file system_prompt.md -o "D:\Novel-Translate\<slug>" -r "<A>-<B>" -t Vietnamese --temperature 0.2 --parallel-chapters 1 --delay "2-4" --context-mode off --no-compile-epub --no-qa-scan
    ```
    - Canary exit `1` after `--heal`: restart the gateway daemon and rerun; still failing → fall back to `config-free.json` for this chunk. Exit `2`: gateway not running.
-   - Budget `80 s + N × 26.5 s` per run for ~2,100-word chapters (measured 2026-12-18: 10 ch in 340 s, 0 stubs, 0 English residue). Re-run the canary between chunks; a Google session can degrade mid-run into HTTP 200 refusal stubs, which `_classify_short_web_stub()` keeps out of `completed`.
+   - Budget `80 s + N × 27 s` per run for 1.7–2.1k-word chapters (measured 2026-12-18 on Helium: 50 ch in 1,387 s; glossary extract for the same 50 ch in 61 s). Expect a few `prohibited` filter hits (8% on *Lord of Mysteries 2*): they land as `qa_failed` header-only files, so re-run the same `-r` range once (it retries only non-completed chapters) and hand chapters that fail twice to `novel-trans`. Re-run the canary between chunks; a Google session can degrade mid-run into HTTP 200 refusal stubs, which `_classify_short_web_stub()` keeps out of `completed`.
+   - New glossary terms from `glossary extract` can introduce alias conflicts (3 on the 50-ch run): resolve them against the canon already used in translated chapters before `novel translate`.
 4. **Zero-Token QA, Surgical Repair & Build (Agent):**
    - Run `glossarion qa scan --mode quick` + `glossarion qa names`; patch minor `flash-lite` defects directly at 0 tokens (missing `<h1>`, English headings, CJK/Hangul notes, canon spelling), retranslate blocked/truncated/climax chapters on coding-agent quota (`novel-trans`), then run `glossarion epub build`.
 - **Two-lane parallelism:** Run Book A bulk translation in the background (`--instance 2`, `config-free.json`) while the agent works concurrently on Book B (`novel-trans`) or Book A's glossary/QA.
