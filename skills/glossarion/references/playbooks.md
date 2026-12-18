@@ -208,11 +208,12 @@ Use as the **default workflow** for translating novels: combine coding-agent quo
    ```bash
    # persistent daemon (IsDaemon: true), never --daemon / Start-Process on Windows
    agx gateway start -e low --feature-mode chat
-   # gate every chunk; --heal runs `agx login --cdp -y` once on stub/slow
+   # gate every chunk; --heal runs `agx sync` once on stub/slow (also restart the gateway: it caches session state)
    python -X utf8 <glossarion_skill_dir>/scripts/agx_canary.py --chapter "D:\novtales-node\<slug>\chapter-<A>.txt" --system-file "D:\novtales-node\<slug>\system_prompt.md" --heal
    glossarion novel translate -i <epub> -g <glossary.csv> -c "D:\Novel-Translate\config-agx.json" -m agx/gemini-4-hydrogen --prompt-file system_prompt.md -o "D:\Novel-Translate\<slug>" -r "<A>-<B>" -t Vietnamese --temperature 0.2 --parallel-chapters 1 --delay "2-4" --context-mode off --no-compile-epub --no-qa-scan
    ```
    - Canary exit `1` after `--heal`: restart the gateway daemon and rerun; still failing → fall back to `config-free.json` for this chunk. Exit `2`: gateway not running.
+   - Multi-hour runs: the gateway session goes stale after ≈2 h (Flash-Lite fallback, 85–175 s requests, error stubs) while account quota is still high. Run `agx sync` and restart the gateway before every 50-chapter chunk; a script that owns the gateway as a child process (`Start-Process agx.cmd gateway start -e low --feature-mode chat` inside the long-running runner) can do this unattended.
    - Budget `80 s + N × 27 s` per run for 1.7–2.1k-word chapters (measured 2026-12-18 on Helium: 50 ch in 1,387 s; glossary extract for the same 50 ch in 61 s). Expect a few `prohibited` filter hits (8% on *Lord of Mysteries 2*): they land as `qa_failed` header-only files, so re-run the same `-r` range once (it retries only non-completed chapters) and hand chapters that fail twice to `novel-trans`. Re-run the canary between chunks; a Google session can degrade mid-run into HTTP 200 refusal stubs, which `_classify_short_web_stub()` keeps out of `completed`.
    - New glossary terms from `glossary extract` can introduce alias conflicts (3 on the 50-ch run): resolve them against the canon already used in translated chapters before `novel translate`.
 4. **Zero-Token QA, Surgical Repair & Build (Agent):**

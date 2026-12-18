@@ -120,7 +120,7 @@ def main():
     ap.add_argument("--model", default="gemini-4-hydrogen")  # Gemini Web fast slot, served by Helium
     ap.add_argument("--max-seconds", type=float, default=90)
     ap.add_argument("--timeout", type=float, default=300)
-    ap.add_argument("--heal", action="store_true", help="on stub/slow: run `agx login --cdp -y` and retry once")
+    ap.add_argument("--heal", action="store_true", help="on stub/slow: run `agx sync` and retry once (restart the gateway too: it caches session state)")
     ap.add_argument("--self-check", action="store_true")
     args = ap.parse_args()
     if args.self_check:
@@ -131,15 +131,15 @@ def main():
     key = gateway_key()
     res = run_once(args, key, text, system)
     if not res["ok"] and args.heal and res["reason"] in ("web_stub", "slow"):
-        login = subprocess.run("agx login --cdp -y", shell=True, capture_output=True, text=True,
+        login = subprocess.run("agx sync", shell=True, capture_output=True, text=True,
                                encoding="utf8", errors="replace")
         res = {**run_once(args, key, text, system), "healed": True, "first_reason": res["reason"],
                "login_rc": login.returncode}
     if not res["ok"]:
         res["action"] = {
             "gateway_down": "start `agx gateway start -e low --feature-mode chat` as a persistent daemon",
-            "web_stub": "run `agx login --cdp -y`, restart the gateway, rerun canary",
-            "slow": "run `agx login --cdp -y`, restart the gateway, rerun canary; if still slow use config-free.json",
+            "web_stub": "run `agx sync`, restart the gateway, rerun canary (`agx login --cdp-login` only if sync reports logged out)",
+            "slow": "run `agx sync`, restart the gateway, rerun canary; if still slow use config-free.json",
             "short_output": "summary/refusal or truncation; rerun with --system-file, else use config-free.json or novel-trans",
         }.get(res["reason"], "inspect the gateway log; fall back to config-free.json for this chunk")
     print(json.dumps(res, ensure_ascii=False))
