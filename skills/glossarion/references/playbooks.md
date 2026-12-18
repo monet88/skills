@@ -203,7 +203,17 @@ Use as the **default workflow** for translating novels: combine coding-agent quo
    glossarion novel translate -i <epub> -g <glossary.csv> -c "D:\Novel-Translate\config-free.json" --instance 2 -m gemini-3.5-flash-lite --prompt-file system_prompt.md -o "D:\Novel-Translate\<slug>" -r "<A>-<B>" -t Vietnamese --temperature 0.2 --multipass partial.b2 --relations --no-fallback-keys --no-compile-epub --no-qa-scan
    ```
    - Keep `request_merge_count: 3`, `batch_size: 3`, `delay: 3–6s`, `force_key_rotation: true`, `multipass_mode: true` (`partial.b2` costs ~1 req/30ch). For `>500`-chapter series, use contiguous `-r` ranges (avoid 5+ comma-separated subranges with `partial.b2`) and `--multipass off` on intermediate chunks, running `partial.b2` / `qa scan` once at final QA. Safe sustained budget: `<= 200 req/key/day` (~50% RPD); strictly **1 Google account = 1 free project** (never stack multiple free projects on one Google account).
-   - **On `ALL_FREE_KEYS_EXHAUSTED`:** stop, report completed chapters + remaining gap, and **ask the user whether to continue using gateway (`cli/gemini-4-hydrogen`) or coding agent (`novel-trans`)** — never switch silently.
+   - **On `ALL_FREE_KEYS_EXHAUSTED`:** stop, report completed chapters + remaining gap, and **ask the user whether to continue using agx Gemini Web (step 3b), gateway (`cli/gemini-4-hydrogen`), or coding agent (`novel-trans`)** — never switch silently.
+3b. **agx Lane (user-chosen; zero API-key cost, sequential):**
+   ```bash
+   # persistent daemon (IsDaemon: true), never --daemon / Start-Process on Windows
+   agx gateway start -e low --feature-mode chat
+   # gate every chunk; --heal runs `agx login --cdp -y` once on stub/slow
+   python -X utf8 <glossarion_skill_dir>/scripts/agx_canary.py --chapter "D:\novtales-node\<slug>\chapter-<A>.txt" --heal
+   glossarion novel translate -i <epub> -g <glossary.csv> -c "D:\Novel-Translate\config-agx.json" -m agx/gemini-4-hydrogen --prompt-file system_prompt.md -o "D:\Novel-Translate\<slug>" -r "<A>-<B>" -t Vietnamese --temperature 0.2 --parallel-chapters 1 --delay "2-4" --context-mode off --no-compile-epub --no-qa-scan
+   ```
+   - Canary exit `1` after `--heal`: restart the gateway daemon and rerun; still failing → fall back to `config-free.json` for this chunk. Exit `2`: gateway not running.
+   - Budget `80 s + N × 26.5 s` per run for ~2,100-word chapters (measured 2026-12-18: 10 ch in 340 s, 0 stubs, 0 English residue). Re-run the canary between chunks; a Google session can degrade mid-run into HTTP 200 refusal stubs, which `_classify_short_web_stub()` keeps out of `completed`.
 4. **Zero-Token QA, Surgical Repair & Build (Agent):**
    - Run `glossarion qa scan --mode quick` + `glossarion qa names`; patch minor `flash-lite` defects directly at 0 tokens (missing `<h1>`, English headings, CJK/Hangul notes, canon spelling), retranslate blocked/truncated/climax chapters on coding-agent quota (`novel-trans`), then run `glossarion epub build`.
 - **Two-lane parallelism:** Run Book A bulk translation in the background (`--instance 2`, `config-free.json`) while the agent works concurrently on Book B (`novel-trans`) or Book A's glossary/QA.
