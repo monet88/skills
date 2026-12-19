@@ -210,6 +210,15 @@ def run_chunk(args, a, b, pass_num, canary_script):
         gw_f.close()
 
 
+def canary_retry_sleep(canary_path):
+    """Sleep 60s on a transient 'slow' spike, 600s on stub/refusal/outage."""
+    try:
+        reason = json.loads(Path(canary_path).read_text(encoding="utf8")).get("reason")
+    except Exception:
+        reason = None
+    return 60 if reason == "slow" else 600
+
+
 def self_check():
     sample = (
         "06:21:14 POST /v1/chat/completions [gemini-helium -> Helium] -> 200 (21.10s)\n"
@@ -231,6 +240,15 @@ def self_check():
     assert chapters_after_bad_posts([("00:00:10", "3.5 Flash-Lite", 200, 9.0)], "Helium", {5: next_day}, today, start_ts=start_ts) == [5]
     assert resolve_output_dir("D:/NT/my-book", "D:/src/my-book.epub") == Path("D:/NT/my-book")
     assert resolve_output_dir("D:/tmp/ws", "D:/src/my-book.epub") == Path("D:/tmp/ws/my-book")
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        p_slow = Path(td) / "slow.json"
+        p_slow.write_text('{"ok": false, "reason": "slow"}', encoding="utf8")
+        p_stub = Path(td) / "stub.json"
+        p_stub.write_text('{"ok": false, "reason": "web_stub"}', encoding="utf8")
+        assert canary_retry_sleep(p_slow) == 60
+        assert canary_retry_sleep(p_stub) == 600
+        assert canary_retry_sleep(Path(td) / "missing.json") == 600
     print(json.dumps({"self_check": "pass"}))
 
 
@@ -272,11 +290,12 @@ def main():
                 break
             if state == "canary_failed":
                 degrade_events += 1
-                stamp(args.log_dir, f"CHUNK {a}-{b} canary failed (event {degrade_events})")
+                wait_s = canary_retry_sleep(Path(args.log_dir) / f"canary-{a}-{b}-p{pass_num}.json")
+                stamp(args.log_dir, f"CHUNK {a}-{b} canary failed (event {degrade_events}, sleep {wait_s}s)")
                 if degrade_events >= 4:
                     stamp(args.log_dir, f"STOP degraded 4x before {a}-{b}")
                     sys.exit(3)
-                time.sleep(600)
+                time.sleep(wait_s)
                 continue
             if state == "degraded":
                 degrade_events += 1
