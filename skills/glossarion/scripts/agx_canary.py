@@ -61,8 +61,10 @@ def judge(src_text, out_text, seconds, max_seconds):
         return False, "web_stub"  # Gemini Web refusals/errors arrive as short HTTP 200 bodies
     if len(plain) < 0.6 * len(src_text):
         return False, "short_output"  # summary/refusal or truncation; real VI output is ~1.0-1.3x EN chars
-    if src_paras >= 10 and abs(out_paras - src_paras) > max(2, src_paras // 10):
-        return False, "paragraph_mismatch"
+    if src_paras >= 10:
+        # Allow more slack upward: scraped chapters often pack multiple dialogue turns on one line.
+        if src_paras - out_paras > max(2, src_paras // 10) or out_paras - src_paras > max(4, src_paras // 4):
+            return False, "paragraph_mismatch"
     if seconds > max_seconds:
         return False, "slow"
     return True, "ok"
@@ -116,6 +118,11 @@ def self_check():
     summary = "<p>" + "Tóm tắt nội dung chương. " * 25 + "</p>" + chips  # >400 chars, far shorter than source
     assert judge(src, summary, 10, 90) == (False, "short_output")
     assert judge(src, "".join(f"<p>đoạn gộp dài hơn nhiều để đủ độ dài tổng {i} của bản dịch.</p>" * 2 for i in range(8)), 30, 90) == (False, "paragraph_mismatch")
+    src25 = "\n".join(f"English source paragraph number {i} with enough words in it." for i in range(25))
+    split29 = "".join(f"<p>đoạn văn số {i} đủ dài để không bị coi là stub ngắn.</p>" for i in range(29))
+    split35 = "".join(f"<p>đoạn văn số {i} đủ dài để không bị coi là stub ngắn.</p>" for i in range(35))
+    assert judge(src25, split29, 12, 90) == (True, "ok")  # multi-speaker line split on --max-paras 25
+    assert judge(src25, split35, 12, 90) == (False, "paragraph_mismatch")
     assert judge(src, good, 120, 90) == (False, "slow")
     assert paragraphs(head_paragraphs(src, 12)) == 12
     assert head_paragraphs(src, 0) == src

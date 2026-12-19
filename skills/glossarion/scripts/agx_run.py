@@ -162,6 +162,27 @@ def missing_in_epub(source_epub, source_dir, start, end):
     return sorted(src_nums - epub_nums)
 
 
+def canary_probes(source_dir, todo):
+    """Return up to two existing chapter files followed by None (built-in SAMPLE)."""
+    probes = []
+    for n in todo[:2]:
+        p = Path(source_dir) / f"chapter-{n}.txt"
+        if p.exists():
+            probes.append(p)
+    probes.append(None)
+    return probes
+
+
+def canary_should_fallback(rc, stdout):
+    """Retry next probe only on content-level refusal/summary, not gateway down or slow."""
+    if rc != 1:
+        return False
+    try:
+        return json.loads(stdout).get("reason") in ("web_stub", "short_output")
+    except Exception:
+        return False
+
+
 def run_chunk(args, a, b, pass_num, canary_script):
     ws = resolve_output_dir(args.workspace, args.source_epub)
     progress = ws / "translation_progress.json"
@@ -171,14 +192,26 @@ def run_chunk(args, a, b, pass_num, canary_script):
         return "done", []
     gw_proc, gw_f = sync_and_start_gateway(gw_log, args.log_dir, args.port)
     try:
-        ch_file = Path(args.source_dir) / f"chapter-{todo[0]}.txt"
-        canary_cmd = [sys.executable, "-X", "utf8", str(canary_script), "--chapter", str(ch_file),
-                      "--system-file", args.prompt_file, "--base", f"http://127.0.0.1:{args.port}/v1",
-                      "--model", args.model.removeprefix("agx/"), "--warmup",
-                      "--max-paras", str(args.canary_max_paras)]
-        c_res = subprocess.run(canary_cmd, capture_output=True, text=True, encoding="utf8", errors="replace")
-        (Path(args.log_dir) / f"canary-{a}-{b}-p{pass_num}.json").write_text(c_res.stdout or c_res.stderr, encoding="utf8")
-        if c_res.returncode != 0:
+        probes = canary_probes(args.source_dir, todo)
+        canary_path = Path(args.log_dir) / f"canary-{a}-{b}-p{pass_num}.json"
+        c_res = None
+        for idx, ch_file in enumerate(probes):
+            canary_cmd = [sys.executable, "-X", "utf8", str(canary_script),
+                          "--system-file", args.prompt_file, "--base", f"http://127.0.0.1:{args.port}/v1",
+                          "--model", args.model.removeprefix("agx/"),
+                          "--max-paras", str(args.canary_max_paras)]
+            if ch_file is not None:
+                canary_cmd += ["--chapter", str(ch_file)]
+            if idx == 0:
+                canary_cmd.append("--warmup")
+            c_res = subprocess.run(canary_cmd, capture_output=True, text=True, encoding="utf8", errors="replace")
+            canary_path.write_text(c_res.stdout or c_res.stderr, encoding="utf8")
+            if c_res.returncode == 0:
+                break
+            if idx + 1 < len(probes) and canary_should_fallback(c_res.returncode, c_res.stdout):
+                label = ch_file.name if ch_file else "SAMPLE"
+                stamp(args.log_dir, f"CHUNK {a}-{b} p{pass_num} canary {label} refused -> trying next probe")
+                continue
             return "canary_failed", todo
 
         run_date = dt.date.today()
@@ -280,6 +313,14 @@ def self_check():
             zf.writestr("OEBPS/nav.xhtml", "<html/>")
         assert missing_in_epub(ep, src_d, 1, 2) == [2]
         assert missing_in_epub(ep, src_d, 1, 1) == []
+        assert canary_probes(src_d, [1, 2, 3]) == [src_d / "chapter-1.txt", src_d / "chapter-2.txt", None]
+        assert canary_probes(src_d, [99]) == [None]
+        assert canary_should_fallback(1, '{"ok": false, "reason": "web_stub"}') is True
+        assert canary_should_fallback(1, '{"ok": false, "reason": "short_output"}') is True
+        assert canary_should_fallback(1, '{"ok": false, "reason": "slow"}') is False
+        assert canary_should_fallback(2, '{"ok": false, "reason": "gateway_down"}') is False
+        assert canary_should_fallback(0, '{"ok": true, "reason": "ok"}') is False
+        assert canary_should_fallback(1, "not json") is False
     print(json.dumps({"self_check": "pass"}))
 
 
