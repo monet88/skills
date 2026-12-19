@@ -68,6 +68,14 @@ def judge(src_text, out_text, seconds, max_seconds):
     return True, "ok"
 
 
+def head_paragraphs(text, max_paras):
+    """Return at most the first max_paras non-empty paragraphs (0 = full text)."""
+    if not max_paras or max_paras <= 0:
+        return text
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    return "\n\n".join(lines[:max_paras])
+
+
 def probe(base, key, model, text, timeout, system=SYSTEM):
     body = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}]}
     req = urllib.request.Request(base.rstrip("/") + "/chat/completions", data=json.dumps(body).encode(),
@@ -109,6 +117,8 @@ def self_check():
     assert judge(src, summary, 10, 90) == (False, "short_output")
     assert judge(src, "".join(f"<p>đoạn gộp dài hơn nhiều để đủ độ dài tổng {i} của bản dịch.</p>" * 2 for i in range(8)), 30, 90) == (False, "paragraph_mismatch")
     assert judge(src, good, 120, 90) == (False, "slow")
+    assert paragraphs(head_paragraphs(src, 12)) == 12
+    assert head_paragraphs(src, 0) == src
     print(json.dumps({"self_check": "pass"}))
 
 
@@ -120,15 +130,23 @@ def main():
     ap.add_argument("--model", default="gemini-helium")  # Gemini Web fast slot (Helium)
     ap.add_argument("--max-seconds", type=float, default=90)
     ap.add_argument("--timeout", type=float, default=300)
+    ap.add_argument("--max-paras", type=int, default=0, help="send only first N non-empty paragraphs (0 = full chapter)")
+    ap.add_argument("--warmup", action="store_true", help="send a 1-line ping before timing to absorb gateway cold-start")
     ap.add_argument("--heal", action="store_true", help="on stub/slow: run `agx sync` and retry once (restart the gateway too: it caches session state)")
     ap.add_argument("--self-check", action="store_true")
     args = ap.parse_args()
     if args.self_check:
         return self_check()
 
-    text = open(args.chapter, encoding="utf8").read() if args.chapter else SAMPLE
+    raw_text = open(args.chapter, encoding="utf8").read() if args.chapter else SAMPLE
+    text = head_paragraphs(raw_text, args.max_paras)
     system = open(args.system_file, encoding="utf8").read() if args.system_file else SYSTEM
     key = gateway_key()
+    if args.warmup:
+        try:
+            probe(args.base, key, args.model, "Reply OK.", 60, system="Reply OK.")
+        except Exception:
+            pass
     res = run_once(args, key, text, system)
     if not res["ok"] and args.heal and res["reason"] in ("web_stub", "slow"):
         login = subprocess.run("agx sync", shell=True, capture_output=True, text=True,

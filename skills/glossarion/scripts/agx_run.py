@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 from pathlib import Path
 
 POST_RX = re.compile(r"^(\d\d:\d\d:\d\d)\s+POST\s+\S+\s+\[[^\]]*->\s*([^\]]+)\]\s+->\s+(\d+)\s+\(([\d.]+)s\)", re.M)
@@ -142,6 +143,25 @@ def sync_and_start_gateway(gw_log_path, log_dir, port):
     return proc, gw_f
 
 
+def missing_in_epub(source_epub, source_dir, start, end):
+    """Return sorted chapter numbers in [start, end] present as .txt on disk but absent from EPUB."""
+    src_nums = set()
+    for fp in Path(source_dir).glob("chapter-*.txt"):
+        m = re.match(r"^chapter-(\d+)\.txt$", fp.name)
+        if m and start <= int(m.group(1)) <= end:
+            src_nums.add(int(m.group(1)))
+    epub_nums = set()
+    with zipfile.ZipFile(source_epub) as zf:
+        for name in zf.namelist():
+            low = name.lower()
+            if not low.endswith((".xhtml", ".html")) or any(k in low for k in ("nav", "toc", "cover")):
+                continue
+            m = re.search(r"(\d+)", Path(name).stem)
+            if m:
+                epub_nums.add(int(m.group(1)))
+    return sorted(src_nums - epub_nums)
+
+
 def run_chunk(args, a, b, pass_num, canary_script):
     ws = resolve_output_dir(args.workspace, args.source_epub)
     progress = ws / "translation_progress.json"
@@ -154,7 +174,8 @@ def run_chunk(args, a, b, pass_num, canary_script):
         ch_file = Path(args.source_dir) / f"chapter-{todo[0]}.txt"
         canary_cmd = [sys.executable, "-X", "utf8", str(canary_script), "--chapter", str(ch_file),
                       "--system-file", args.prompt_file, "--base", f"http://127.0.0.1:{args.port}/v1",
-                      "--model", args.model.removeprefix("agx/")]
+                      "--model", args.model.removeprefix("agx/"), "--warmup",
+                      "--max-paras", str(args.canary_max_paras)]
         c_res = subprocess.run(canary_cmd, capture_output=True, text=True, encoding="utf8", errors="replace")
         (Path(args.log_dir) / f"canary-{a}-{b}-p{pass_num}.json").write_text(c_res.stdout or c_res.stderr, encoding="utf8")
         if c_res.returncode != 0:
@@ -249,6 +270,16 @@ def self_check():
         assert canary_retry_sleep(p_slow) == 60
         assert canary_retry_sleep(p_stub) == 600
         assert canary_retry_sleep(Path(td) / "missing.json") == 600
+        src_d = Path(td) / "src"
+        src_d.mkdir()
+        (src_d / "chapter-1.txt").write_text("hi", encoding="utf8")
+        (src_d / "chapter-2.txt").write_text("hi", encoding="utf8")
+        ep = Path(td) / "book.epub"
+        with zipfile.ZipFile(ep, "w") as zf:
+            zf.writestr("OEBPS/Text/chapter-001.xhtml", "<html/>")
+            zf.writestr("OEBPS/nav.xhtml", "<html/>")
+        assert missing_in_epub(ep, src_d, 1, 2) == [2]
+        assert missing_in_epub(ep, src_d, 1, 1) == []
     print(json.dumps({"self_check": "pass"}))
 
 
@@ -268,6 +299,7 @@ def main():
     ap.add_argument("--temperature", type=float, default=0.2)
     ap.add_argument("--delay", default="2-4")
     ap.add_argument("--port", type=int, default=18080)
+    ap.add_argument("--canary-max-paras", type=int, default=25, help="paragraphs sent to agx_canary.py (0 = full chapter)")
     ap.add_argument("--log-dir")
     ap.add_argument("--self-check", action="store_true")
     args = ap.parse_args()
@@ -278,6 +310,11 @@ def main():
             ap.error(f"--{req.replace('_', '-')} is required")
     Path(args.log_dir).mkdir(parents=True, exist_ok=True)
     start, end = (int(x) for x in args.range.split("-", 1))
+    missing = missing_in_epub(args.source_epub, args.source_dir, start, end)
+    if missing:
+        msg = f"PREFLIGHT FAIL: {len(missing)} chapter(s) in {start}-{end} exist in source_dir but are missing from EPUB (first 10: {missing[:10]}). Rebuild EPUB first."
+        stamp(args.log_dir, msg)
+        sys.exit(2)
     canary_script = Path(__file__).with_name("agx_canary.py")
     stamp(args.log_dir, f"RUN START {start}-{end} chunk={args.chunk} expected={args.expected_model}")
     for a in range(start, end + 1, args.chunk):
