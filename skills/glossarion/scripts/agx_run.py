@@ -19,6 +19,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import zipfile
@@ -160,6 +161,73 @@ def missing_in_epub(source_epub, source_dir, start, end):
             if m:
                 epub_nums.add(int(m.group(1)))
     return sorted(src_nums - epub_nums)
+
+
+STREAM_FLAGS = ("enable_streaming", "allow_batch_stream_logs", "allow_authgpt_batch_stream_logs", "stream_thinking_logs")
+
+
+def check_agx_config(config_path, glossary_path):
+    """Return preflight error strings for an agx config/glossary pair."""
+    cfg_p = Path(config_path).resolve()
+    errors = []
+    if any(part.lower() in ("_agx-logs", "_agx-test") for part in cfg_p.parts):
+        errors.append(f"config must not live inside log/test dir: {cfg_p}")
+    try:
+        cfg = json.loads(cfg_p.read_text(encoding="utf8"))
+    except Exception as e:
+        return errors + [f"cannot read config JSON {cfg_p}: {e}"]
+    bad_flags = [k for k in STREAM_FLAGS if cfg.get(k) is not False]
+    if bad_flags:
+        errors.append(f"streaming flags must be explicitly false in {cfg_p.name}: {bad_flags}")
+    gl_p = Path(glossary_path).resolve()
+    dir_parts_low = [pt.lower() for pt in gl_p.parts[:-1]]
+    if "glossary" in dir_parts_low:
+        gl_root = Path(*gl_p.parts[: dir_parts_low.index("glossary")])
+        if gl_root != cfg_p.parent:
+            errors.append(f"config dir {cfg_p.parent} does not match Glossary parent {gl_root} (glossarion writes Glossary/ beside -c)")
+    return errors
+
+
+def pid_alive(pid):
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            return bool(k32.GetExitCodeProcess(h, ctypes.byref(code)) and code.value == 259)  # STILL_ACTIVE
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def acquire_run_lock(lock_path):
+    """Create a PID lockfile atomically; reclaim it only when the recorded PID is dead."""
+    p = Path(lock_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    for _ in range(2):
+        try:
+            fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            with os.fdopen(fd, "w", encoding="utf8") as f:
+                f.write(str(os.getpid()))
+            return
+        except FileExistsError:
+            try:
+                old_pid = int(p.read_text(encoding="utf8").strip())
+            except Exception:
+                old_pid = 0
+            if old_pid and pid_alive(old_pid):
+                raise RuntimeError(f"another agx_run is active (pid={old_pid}, lock={p})")
+            p.unlink(missing_ok=True)
+    raise RuntimeError(f"could not acquire lock: {p}")
 
 
 def canary_probes(source_dir, todo):
@@ -321,6 +389,29 @@ def self_check():
         assert canary_should_fallback(2, '{"ok": false, "reason": "gateway_down"}') is False
         assert canary_should_fallback(0, '{"ok": true, "reason": "ok"}') is False
         assert canary_should_fallback(1, "not json") is False
+        # check_agx_config: valid, streaming flag missing/true, _agx-logs, Glossary parent mismatch
+        ok_cfg = Path(td) / "config-agx.json"
+        ok_cfg.write_text(json.dumps({k: False for k in STREAM_FLAGS}), encoding="utf8")
+        ok_gl = Path(td) / "Glossary" / "slug" / "slug_glossary.csv"
+        assert check_agx_config(ok_cfg, ok_gl) == []
+        assert check_agx_config(ok_cfg, Path(td) / "other" / "glossary.csv") == []
+        bad_cfg = Path(td) / "_agx-logs" / "config-tmp.json"
+        bad_cfg.parent.mkdir()
+        bad_cfg.write_text(json.dumps({"enable_streaming": True}), encoding="utf8")
+        errs = check_agx_config(bad_cfg, ok_gl)
+        assert len(errs) == 3, errs
+        # acquire_run_lock: rejects live PID, reclaims dead/corrupt lock
+        lk = Path(td) / "agx_run.lock"
+        acquire_run_lock(lk)
+        try:
+            acquire_run_lock(lk)
+            raise AssertionError("expected live lock rejection")
+        except RuntimeError:
+            pass
+        lk.write_text("999999", encoding="utf8")
+        acquire_run_lock(lk)
+        assert int(lk.read_text(encoding="utf8")) == os.getpid()
+        lk.unlink()
     print(json.dumps({"self_check": "pass"}))
 
 
@@ -350,45 +441,59 @@ def main():
         if not getattr(args, req):
             ap.error(f"--{req.replace('_', '-')} is required")
     Path(args.log_dir).mkdir(parents=True, exist_ok=True)
+    cfg_errs = check_agx_config(args.config, args.glossary)
+    if cfg_errs:
+        for e in cfg_errs:
+            stamp(args.log_dir, f"PREFLIGHT FAIL: {e}")
+        sys.exit(2)
     start, end = (int(x) for x in args.range.split("-", 1))
     missing = missing_in_epub(args.source_epub, args.source_dir, start, end)
     if missing:
         msg = f"PREFLIGHT FAIL: {len(missing)} chapter(s) in {start}-{end} exist in source_dir but are missing from EPUB (first 10: {missing[:10]}). Rebuild EPUB first."
         stamp(args.log_dir, msg)
         sys.exit(2)
+    lock_path = Path(tempfile.gettempdir()) / f"agx_run_{args.port}.lock"
+    try:
+        acquire_run_lock(lock_path)
+    except RuntimeError as e:
+        stamp(args.log_dir, f"PREFLIGHT FAIL: {e}")
+        sys.exit(2)
     canary_script = Path(__file__).with_name("agx_canary.py")
-    stamp(args.log_dir, f"RUN START {start}-{end} chunk={args.chunk} expected={args.expected_model}")
-    for a in range(start, end + 1, args.chunk):
-        b = min(a + args.chunk - 1, end)
-        filter_retries = degrade_events = pass_num = 0
-        while True:
-            pass_num += 1
-            state, left = run_chunk(args, a, b, pass_num, canary_script)
-            if state == "done":
-                break
-            if state == "canary_failed":
-                degrade_events += 1
-                wait_s = canary_retry_sleep(Path(args.log_dir) / f"canary-{a}-{b}-p{pass_num}.json")
-                stamp(args.log_dir, f"CHUNK {a}-{b} canary failed (event {degrade_events}, sleep {wait_s}s)")
-                if degrade_events >= 4:
-                    stamp(args.log_dir, f"STOP degraded 4x before {a}-{b}")
-                    sys.exit(3)
-                time.sleep(wait_s)
-                continue
-            if state == "degraded":
-                degrade_events += 1
-                if degrade_events >= 4:
-                    stamp(args.log_dir, f"STOP degraded 4x in {a}-{b}")
-                    sys.exit(3)
-                continue
-            if not left:
-                break
-            if filter_retries >= 1:
-                with open(Path(args.log_dir) / "failed.txt", "a", encoding="utf8") as f:
-                    f.write(f"{a}-{b}\t{','.join(map(str, left))}\n")
-                break
-            filter_retries += 1
-    stamp(args.log_dir, "RUN DONE")
+    stamp(args.log_dir, f"RUN START {start}-{end} chunk={args.chunk} expected={args.expected_model} pid={os.getpid()} lock={lock_path}")
+    try:
+        for a in range(start, end + 1, args.chunk):
+            b = min(a + args.chunk - 1, end)
+            filter_retries = degrade_events = pass_num = 0
+            while True:
+                pass_num += 1
+                state, left = run_chunk(args, a, b, pass_num, canary_script)
+                if state == "done":
+                    break
+                if state == "canary_failed":
+                    degrade_events += 1
+                    wait_s = canary_retry_sleep(Path(args.log_dir) / f"canary-{a}-{b}-p{pass_num}.json")
+                    stamp(args.log_dir, f"CHUNK {a}-{b} canary failed (event {degrade_events}, sleep {wait_s}s)")
+                    if degrade_events >= 4:
+                        stamp(args.log_dir, f"STOP degraded 4x before {a}-{b}")
+                        sys.exit(3)
+                    time.sleep(wait_s)
+                    continue
+                if state == "degraded":
+                    degrade_events += 1
+                    if degrade_events >= 4:
+                        stamp(args.log_dir, f"STOP degraded 4x in {a}-{b}")
+                        sys.exit(3)
+                    continue
+                if not left:
+                    break
+                if filter_retries >= 1:
+                    with open(Path(args.log_dir) / "failed.txt", "a", encoding="utf8") as f:
+                        f.write(f"{a}-{b}\t{','.join(map(str, left))}\n")
+                    break
+                filter_retries += 1
+        stamp(args.log_dir, "RUN DONE")
+    finally:
+        lock_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

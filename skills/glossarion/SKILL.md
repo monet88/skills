@@ -43,7 +43,7 @@ glossarion --json glossary gender -i <glossary.csv> [--conflicts-only]
 - `glossarion --json glossary gender -i <glossary.csv> [--conflicts-only]` — inspect tracked gender conflicts and `exclude` (`Exclude Gender Column`) decisions.
 - `glossarion --json qa names -s <novel.epub> -t <translated_dir> --fail-on-issues` — fast check for missing glossary names, untranslated chapter headings, markdown leaks, and `<2KB` stub chapters (hyphen-vs-space Romaja variants are reported separately in `formatting_variant_findings`).
 - `glossarion --json qa fix -t <translated_dir> [-s <novel.epub>] [--auto-retranslate]` — deterministically fixes `Chapter N:` -> `Chương N:` headings, strips leaked `Split Marker` lines, and detects/retries merged-batch chapters.
-- `glossarion --json qa scan -s <novel.epub> -t <translated_dir> --mode quick` — skips LLM `ai_truncation` by default in `quick` mode and on `novel translate` (pass `--ai-truncation` to enable). See QA Scan Mode Selection below.
+- `glossarion --json qa scan -s <novel.epub> -t <translated_dir> --mode quick` — skips LLM `ai_truncation` by default in `quick` mode and on `novel translate` (pass `--ai-truncation` to enable). Read results from `<translated_dir>/validation_results.json` (JSON list; avoid redirecting stderr via `*>`). See QA Scan Mode Selection below.
 
 ### QA Scan Mode Selection & Token Cost
 
