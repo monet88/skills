@@ -93,7 +93,7 @@ python -X utf8 scripts/novel_trans.py commit --workspace <ws> --chapter <N> --dr
    python -X utf8 scripts/novel_trans.py commit-headers --workspace <ws> --headers <headers.json> --title "<VN Title>" --author "<Author>"
    python -X utf8 scripts/novel_trans.py build --workspace <ws>
    ```
-5. Stop inside the **Translation Workspace** with `<Title>.epub` and `chapter-<N>.txt` ready. Never auto-upload unless explicitly requested.
+5. Stop inside the **Translation Workspace** with `<Title>.epub` and `chapter-<N>.txt` ready. Follow the repo's `AGENTS.md` finish policy if present; otherwise do not auto-upload unless explicitly requested.
 
 ## Playbooks (v1)
 
