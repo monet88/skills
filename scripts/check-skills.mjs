@@ -109,6 +109,7 @@ for (const file of mjsFiles) {
 const pyFiles = walkFiles(skillsDir, (p) => p.endsWith('.py'));
 const pythonCmd = findPython();
 let checkedPy = 0;
+let checkedPySelf = 0;
 if (pythonCmd && pyFiles.length > 0) {
   for (const file of pyFiles) {
     checkedPy += 1;
@@ -116,6 +117,17 @@ if (pythonCmd && pyFiles.length > 0) {
       execFileSync(pythonCmd, ['-X', 'utf8', '-B', '-m', 'py_compile', file], { stdio: 'pipe' });
     } catch (err) {
       errors.push(`${path.relative(REPO_ROOT, file)}: py_compile failed: ${String(err.stderr || err.message).trim()}`);
+      continue;
+    }
+    const src = fs.readFileSync(file, 'utf8');
+    const flag = src.includes('--self-check') ? '--self-check' : (src.includes('--self-test') ? '--self-test' : null);
+    if (flag) {
+      checkedPySelf += 1;
+      try {
+        execFileSync(pythonCmd, ['-X', 'utf8', '-B', file, flag], { stdio: 'pipe' });
+      } catch (err) {
+        errors.push(`${path.relative(REPO_ROOT, file)} ${flag} failed: ${String(err.stderr || err.stdout || err.message).trim()}`);
+      }
     }
   }
 }
@@ -139,4 +151,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`check-skills PASS: ${checkedSkills} skills, ${checkedGlossaries} glossaries, ${mjsFiles.length} mjs, ${checkedPy}/${pyFiles.length} py, ${checkedSnapshotEntryCount} snapshot entries (snapshot ${snapshotDate})`);
+console.log(`check-skills PASS: ${checkedSkills} skills, ${checkedGlossaries} glossaries, ${mjsFiles.length} mjs, ${checkedPy}/${pyFiles.length} py (${checkedPySelf} self-check), ${checkedSnapshotEntryCount} snapshot entries (snapshot ${snapshotDate})`);

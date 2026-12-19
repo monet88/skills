@@ -1,0 +1,287 @@
+"""Resumable chunk runner for glossarion + agx gateway with downgrade watchdog.
+
+Restarts the gateway with `agx sync` (and `agx login --cdp -y` if logged out)
+before every chunk, writes a separate append-mode log per chunk/pass so request
+telemetry is never overwritten, runs agx_canary.py, and kills glossarion early on
+two consecutive replies from a downgraded model (anything != --expected-model).
+
+    python agx_run.py --source-epub book.epub --source-dir raw_dir \
+        --glossary book_glossary.csv --prompt-file system_prompt.md \
+        --workspace D:\\Novel-Translate\\slug --range 1-100 --log-dir logs
+    python agx_run.py --self-check
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+POST_RX = re.compile(r"^(\d\d:\d\d:\d\d)\s+POST\s+\S+\s+\[[^\]]*->\s*([^\]]+)\]\s+->\s+(\d+)\s+\(([\d.]+)s\)", re.M)
+
+
+def parse_post_lines(text):
+    """Return list of (hh:mm:ss, model, status, seconds) from gateway log text."""
+    return [(m.group(1), m.group(2).strip(), int(m.group(3)), float(m.group(4))) for m in POST_RX.finditer(text)]
+
+
+def is_degraded(posts, expected_model, streak=2):
+    """True when the last `streak` POST replies came from anything other than expected_model."""
+    if len(posts) < streak:
+        return False
+    return all(model.lower() != expected_model.lower() for _, model, _, _ in posts[-streak:])
+
+
+def chapters_after_bad_posts(posts, expected_model, file_mtimes, run_date, start_ts=None):
+    """Return sorted chapter numbers whose response file mtime falls within [-1s, +5s] of a bad POST."""
+    hits = set()
+    for ts, model, _, _ in posts:
+        if model.lower() == expected_model.lower():
+            continue
+        post_dt = dt.datetime.combine(run_date, dt.time.fromisoformat(ts)).timestamp()
+        # Handle runs that cross midnight so 00:00:xx maps to the next day.
+        if start_ts is not None and post_dt < start_ts - 60:
+            post_dt += 86400
+        for ch, mtime in file_mtimes.items():
+            if post_dt - 1.0 <= mtime <= post_dt + 5.0:
+                hits.add(ch)
+    return sorted(hits)
+
+
+def pending_chapters(progress_path, start, end):
+    if not Path(progress_path).exists():
+        return list(range(start, end + 1))
+    data = json.load(open(progress_path, encoding="utf8"))
+    done = {v.get("actual_num") for v in (data.get("chapters") or {}).values() if v.get("status") == "completed"}
+    return [n for n in range(start, end + 1) if n not in done]
+
+
+def reset_chapters(progress_path, nums):
+    p = Path(progress_path)
+    if not nums or not p.exists():
+        return 0
+    data = json.load(open(p, encoding="utf8"))
+    targets, changed = set(nums), 0
+    for v in (data.get("chapters") or {}).values():
+        if v.get("actual_num") in targets and v.get("status") == "completed":
+            v["status"] = "qa_failed"
+            changed += 1
+    json.dump(data, open(p, "w", encoding="utf8"), ensure_ascii=False, indent=2)
+    return changed
+
+
+def stamp(log_dir, msg):
+    line = f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} {msg}"
+    with open(Path(log_dir) / "timing.txt", "a", encoding="utf8") as f:
+        f.write(line + "\n")
+    print(line, flush=True)
+
+
+def wait_port(host, port, timeout=40):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        with socket.socket() as s:
+            s.settimeout(1)
+            if s.connect_ex((host, port)) == 0:
+                return True
+        time.sleep(1)
+    return False
+
+
+def stop_proc(proc):
+    if proc and proc.poll() is None:
+        if os.name == "nt":
+            # Kill the full tree so .cmd wrappers (agx.cmd) do not orphan child processes.
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+        else:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+def exe(name):
+    return shutil.which(name) or name
+
+
+def sync_and_start_gateway(gw_log_path, log_dir, port):
+    agx_bin = exe("agx")
+    sync_out = subprocess.run([agx_bin, "sync"], capture_output=True, text=True, encoding="utf8", errors="replace")
+    (Path(log_dir) / "sync.log").write_text(sync_out.stdout + sync_out.stderr, encoding="utf8")
+    if "Auth status: not logged in" in (sync_out.stdout + sync_out.stderr):
+        stamp(log_dir, "session logged out -> agx login --cdp -y")
+        login = subprocess.run([agx_bin, "login", "--cdp", "-y"], capture_output=True, text=True, encoding="utf8", errors="replace")
+        (Path(log_dir) / "login.log").write_text(login.stdout + login.stderr, encoding="utf8")
+        subprocess.run([agx_bin, "sync"], capture_output=True)
+    # Append mode keeps telemetry across retries inside the same chunk log.
+    gw_f = open(gw_log_path, "a", encoding="utf8")
+    proc = subprocess.Popen(
+        [agx_bin, "gateway", "start", "--port", str(port), "-e", "low", "--feature-mode", "chat"],
+        stdout=gw_f, stderr=subprocess.STDOUT,
+    )
+    if not wait_port("127.0.0.1", port):
+        stop_proc(proc)
+        gw_f.close()
+        raise RuntimeError(f"gateway did not start on port {port}")
+    return proc, gw_f
+
+
+def run_chunk(args, a, b, pass_num, canary_script):
+    ws = Path(args.workspace)
+    progress = ws / "translation_progress.json"
+    gw_log = Path(args.log_dir) / f"gateway-{a}-{b}-p{pass_num}.log"
+    todo = pending_chapters(progress, a, b)
+    if not todo:
+        return "done", []
+    gw_proc, gw_f = sync_and_start_gateway(gw_log, args.log_dir, args.port)
+    try:
+        ch_file = Path(args.source_dir) / f"chapter-{todo[0]}.txt"
+        canary_cmd = [sys.executable, "-X", "utf8", str(canary_script), "--chapter", str(ch_file),
+                      "--system-file", args.prompt_file, "--base", f"http://127.0.0.1:{args.port}/v1",
+                      "--model", args.model.removeprefix("agx/")]
+        c_res = subprocess.run(canary_cmd, capture_output=True, text=True, encoding="utf8", errors="replace")
+        (Path(args.log_dir) / f"canary-{a}-{b}-p{pass_num}.json").write_text(c_res.stdout or c_res.stderr, encoding="utf8")
+        if c_res.returncode != 0:
+            return "canary_failed", todo
+
+        run_date = dt.date.today()
+        tr_cmd = [exe("glossarion"), "--json", "novel", "translate", "-i", args.source_epub, "-g", args.glossary,
+                  "-c", args.config, "-m", args.model, "--prompt-file", args.prompt_file, "-o", args.workspace,
+                  "-t", args.target_lang, "-r", f"{a}-{b}", "--temperature", str(args.temperature), "--relations",
+                  "--parallel-chapters", "1", "--delay", args.delay, "--context-mode", "off",
+                  "--no-compile-epub", "--no-qa-scan"]
+        out_f = open(Path(args.log_dir) / f"tr-{a}-{b}-p{pass_num}.json", "w", encoding="utf8")
+        err_f = open(Path(args.log_dir) / f"tr-{a}-{b}-p{pass_num}.log", "w", encoding="utf8")
+        tr_proc = subprocess.Popen(tr_cmd, stdout=out_f, stderr=err_f)
+        degraded = threading.Event()
+        stop_watch = threading.Event()
+
+        def watch():
+            while not stop_watch.wait(15):
+                if tr_proc.poll() is not None:
+                    return
+                posts = parse_post_lines(gw_log.read_text(encoding="utf8", errors="ignore"))
+                if is_degraded(posts, args.expected_model, streak=2):
+                    degraded.set()
+                    stop_proc(tr_proc)
+                    return
+
+        t0 = time.time()
+        wt = threading.Thread(target=watch, daemon=True)
+        wt.start()
+        tr_proc.wait()
+        stop_watch.set()
+        wt.join(timeout=2)
+        out_f.close()
+        err_f.close()
+
+        posts = parse_post_lines(gw_log.read_text(encoding="utf8", errors="ignore"))
+        mtimes = {}
+        for fp in ws.glob("response_chapter-*.html"):
+            m = re.search(r"(\d+)\.html$", fp.name)
+            if m:
+                mtimes[int(m.group(1))] = fp.stat().st_mtime
+        bad = chapters_after_bad_posts(posts, args.expected_model, mtimes, run_date, start_ts=t0)
+        if bad:
+            n_reset = reset_chapters(progress, bad)
+            stamp(args.log_dir, f"CHUNK {a}-{b} p{pass_num} non-{args.expected_model} reset: {bad} ({n_reset})")
+        left = pending_chapters(progress, a, b)
+        state = "degraded" if degraded.is_set() or bad else "ok"
+        stamp(args.log_dir, f"CHUNK {a}-{b} p{pass_num} state={state} secs={int(time.time()-t0)} pending={left}")
+        return state, left
+    finally:
+        stop_proc(gw_proc)
+        gw_f.close()
+
+
+def self_check():
+    sample = (
+        "06:21:14 POST /v1/chat/completions [gemini-4-hydrogen -> Helium] -> 200 (21.10s)\n"
+        "06:21:27 POST /v1/chat/completions [gemini-4-hydrogen -> 3.5 Flash-Lite] -> 200 (9.28s)\n"
+        "06:21:40 POST /v1/chat/completions [gemini-4-hydrogen -> 3.5 Flash-Lite] -> 200 (9.61s)\n"
+    )
+    posts = parse_post_lines(sample)
+    assert len(posts) == 3 and posts[0][1] == "Helium" and posts[2][3] == 9.61
+    assert is_degraded(posts[:1], "Helium") is False
+    assert is_degraded(posts[:2], "Helium") is False
+    assert is_degraded(posts, "Helium") is True
+    today = dt.date(2026, 12, 19)
+    t_ok = dt.datetime(2026, 12, 19, 6, 21, 15).timestamp()
+    t_bad1 = dt.datetime(2026, 12, 19, 6, 21, 28).timestamp()
+    t_bad2 = dt.datetime(2026, 12, 19, 6, 21, 41).timestamp()
+    assert chapters_after_bad_posts(posts, "Helium", {1038: t_ok, 1039: t_bad1, 1040: t_bad2}, today) == [1039, 1040]
+    next_day = dt.datetime(2026, 12, 20, 0, 0, 11).timestamp()
+    start_ts = dt.datetime(2026, 12, 19, 23, 50, 0).timestamp()
+    assert chapters_after_bad_posts([("00:00:10", "3.5 Flash-Lite", 200, 9.0)], "Helium", {5: next_day}, today, start_ts=start_ts) == [5]
+    print(json.dumps({"self_check": "pass"}))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--source-epub")
+    ap.add_argument("--source-dir")
+    ap.add_argument("--glossary")
+    ap.add_argument("--prompt-file")
+    ap.add_argument("--workspace")
+    ap.add_argument("--range", help="chapter range A-B")
+    ap.add_argument("--chunk", type=int, default=50)
+    ap.add_argument("--config", default=r"D:\Novel-Translate\config-agx.json")
+    ap.add_argument("--model", default="agx/gemini-4-hydrogen")
+    ap.add_argument("--expected-model", default="Helium")
+    ap.add_argument("--target-lang", default="Vietnamese")
+    ap.add_argument("--temperature", type=float, default=0.2)
+    ap.add_argument("--delay", default="2-4")
+    ap.add_argument("--port", type=int, default=18080)
+    ap.add_argument("--log-dir")
+    ap.add_argument("--self-check", action="store_true")
+    args = ap.parse_args()
+    if args.self_check:
+        return self_check()
+    for req in ("source_epub", "source_dir", "glossary", "prompt_file", "workspace", "range", "log_dir"):
+        if not getattr(args, req):
+            ap.error(f"--{req.replace('_', '-')} is required")
+    Path(args.log_dir).mkdir(parents=True, exist_ok=True)
+    start, end = (int(x) for x in args.range.split("-", 1))
+    canary_script = Path(__file__).with_name("agx_canary.py")
+    stamp(args.log_dir, f"RUN START {start}-{end} chunk={args.chunk} expected={args.expected_model}")
+    for a in range(start, end + 1, args.chunk):
+        b = min(a + args.chunk - 1, end)
+        filter_retries = degrade_events = pass_num = 0
+        while True:
+            pass_num += 1
+            state, left = run_chunk(args, a, b, pass_num, canary_script)
+            if state == "done":
+                break
+            if state == "canary_failed":
+                degrade_events += 1
+                stamp(args.log_dir, f"CHUNK {a}-{b} canary failed (event {degrade_events})")
+                if degrade_events >= 4:
+                    stamp(args.log_dir, f"STOP degraded 4x before {a}-{b}")
+                    sys.exit(3)
+                time.sleep(600)
+                continue
+            if state == "degraded":
+                degrade_events += 1
+                if degrade_events >= 4:
+                    stamp(args.log_dir, f"STOP degraded 4x in {a}-{b}")
+                    sys.exit(3)
+                continue
+            if not left:
+                break
+            if filter_retries >= 1:
+                with open(Path(args.log_dir) / "failed.txt", "a", encoding="utf8") as f:
+                    f.write(f"{a}-{b}\t{','.join(map(str, left))}\n")
+                break
+            filter_retries += 1
+    stamp(args.log_dir, "RUN DONE")
+
+
+if __name__ == "__main__":
+    main()
