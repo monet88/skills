@@ -212,9 +212,9 @@ def run_chunk(args, a, b, pass_num, canary_script):
 
 def self_check():
     sample = (
-        "06:21:14 POST /v1/chat/completions [gemini-4-hydrogen -> Helium] -> 200 (21.10s)\n"
-        "06:21:27 POST /v1/chat/completions [gemini-4-hydrogen -> 3.5 Flash-Lite] -> 200 (9.28s)\n"
-        "06:21:40 POST /v1/chat/completions [gemini-4-hydrogen -> 3.5 Flash-Lite] -> 200 (9.61s)\n"
+        "06:21:14 POST /v1/chat/completions [gemini-helium -> Helium] -> 200 (21.10s)\n"
+        "06:21:27 POST /v1/chat/completions [gemini-helium -> 3.5 Flash-Lite] -> 200 (9.28s)\n"
+        "06:21:40 POST /v1/chat/completions [gemini-helium -> 3.5 Flash-Lite] -> 200 (9.61s)\n"
     )
     posts = parse_post_lines(sample)
     assert len(posts) == 3 and posts[0][1] == "Helium" and posts[2][3] == 9.61
@@ -244,7 +244,7 @@ def main():
     ap.add_argument("--range", help="chapter range A-B")
     ap.add_argument("--chunk", type=int, default=50)
     ap.add_argument("--config", default=r"D:\Novel-Translate\config-agx.json")
-    ap.add_argument("--model", default="agx/gemini-4-hydrogen")
+    ap.add_argument("--model", default="agx/gemini-helium")
     ap.add_argument("--expected-model", default="Helium")
     ap.add_argument("--target-lang", default="Vietnamese")
     ap.add_argument("--temperature", type=float, default=0.2)

@@ -117,7 +117,7 @@ def main():
     ap.add_argument("--chapter", help="source chapter .txt to send (default: built-in 10-paragraph sample)")
     ap.add_argument("--system-file", help="novel system_prompt.md to send (default: short built-in prompt)")
     ap.add_argument("--base", default="http://127.0.0.1:18080/v1")
-    ap.add_argument("--model", default="gemini-4-hydrogen")  # Gemini Web fast slot, served by Helium
+    ap.add_argument("--model", default="gemini-helium")  # Gemini Web fast slot (Helium)
     ap.add_argument("--max-seconds", type=float, default=90)
     ap.add_argument("--timeout", type=float, default=300)
     ap.add_argument("--heal", action="store_true", help="on stub/slow: run `agx sync` and retry once (restart the gateway too: it caches session state)")
