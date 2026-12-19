@@ -54,6 +54,15 @@ def chapters_after_bad_posts(posts, expected_model, file_mtimes, run_date, start
     return sorted(hits)
 
 
+def resolve_output_dir(workspace, source_epub):
+    """glossarion writes into <ws>/<stem> when <ws> is not already a slug workspace."""
+    ws = Path(workspace)
+    stem = Path(source_epub).stem
+    if (ws / "translation_progress.json").exists() or ws.name == stem:
+        return ws
+    return ws / stem
+
+
 def pending_chapters(progress_path, start, end):
     if not Path(progress_path).exists():
         return list(range(start, end + 1))
@@ -134,7 +143,7 @@ def sync_and_start_gateway(gw_log_path, log_dir, port):
 
 
 def run_chunk(args, a, b, pass_num, canary_script):
-    ws = Path(args.workspace)
+    ws = resolve_output_dir(args.workspace, args.source_epub)
     progress = ws / "translation_progress.json"
     gw_log = Path(args.log_dir) / f"gateway-{a}-{b}-p{pass_num}.log"
     todo = pending_chapters(progress, a, b)
@@ -220,6 +229,8 @@ def self_check():
     next_day = dt.datetime(2026, 12, 20, 0, 0, 11).timestamp()
     start_ts = dt.datetime(2026, 12, 19, 23, 50, 0).timestamp()
     assert chapters_after_bad_posts([("00:00:10", "3.5 Flash-Lite", 200, 9.0)], "Helium", {5: next_day}, today, start_ts=start_ts) == [5]
+    assert resolve_output_dir("D:/NT/my-book", "D:/src/my-book.epub") == Path("D:/NT/my-book")
+    assert resolve_output_dir("D:/tmp/ws", "D:/src/my-book.epub") == Path("D:/tmp/ws/my-book")
     print(json.dumps({"self_check": "pass"}))
 
 
