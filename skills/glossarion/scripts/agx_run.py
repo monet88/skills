@@ -122,20 +122,28 @@ def exe(name):
     return shutil.which(name) or name
 
 
-def sync_and_start_gateway(gw_log_path, log_dir, port):
+def agx_env(agx_home):
+    """Return a child env with AGX_HOME pinned, or None to inherit the default."""
+    if not agx_home:
+        return None
+    return {**os.environ, "AGX_HOME": str(Path(agx_home).expanduser().resolve())}
+
+
+def sync_and_start_gateway(gw_log_path, log_dir, port, agx_home=None):
     agx_bin = exe("agx")
-    sync_out = subprocess.run([agx_bin, "sync"], capture_output=True, text=True, encoding="utf8", errors="replace")
+    env = agx_env(agx_home)
+    sync_out = subprocess.run([agx_bin, "sync"], capture_output=True, text=True, encoding="utf8", errors="replace", env=env)
     (Path(log_dir) / "sync.log").write_text(sync_out.stdout + sync_out.stderr, encoding="utf8")
     if "Auth status: not logged in" in (sync_out.stdout + sync_out.stderr):
         stamp(log_dir, "session logged out -> agx login --cdp -y")
-        login = subprocess.run([agx_bin, "login", "--cdp", "-y"], capture_output=True, text=True, encoding="utf8", errors="replace")
+        login = subprocess.run([agx_bin, "login", "--cdp", "-y"], capture_output=True, text=True, encoding="utf8", errors="replace", env=env)
         (Path(log_dir) / "login.log").write_text(login.stdout + login.stderr, encoding="utf8")
-        subprocess.run([agx_bin, "sync"], capture_output=True)
+        subprocess.run([agx_bin, "sync"], capture_output=True, env=env)
     # Append mode keeps telemetry across retries inside the same chunk log.
     gw_f = open(gw_log_path, "a", encoding="utf8")
     proc = subprocess.Popen(
         [agx_bin, "gateway", "start", "--port", str(port), "-e", "low", "--feature-mode", "chat"],
-        stdout=gw_f, stderr=subprocess.STDOUT,
+        stdout=gw_f, stderr=subprocess.STDOUT, env=env,
     )
     if not wait_port("127.0.0.1", port):
         stop_proc(proc)
@@ -258,7 +266,7 @@ def run_chunk(args, a, b, pass_num, canary_script):
     todo = pending_chapters(progress, a, b)
     if not todo:
         return "done", []
-    gw_proc, gw_f = sync_and_start_gateway(gw_log, args.log_dir, args.port)
+    gw_proc, gw_f = sync_and_start_gateway(gw_log, args.log_dir, args.port, agx_home=args.agx_home)
     try:
         probes = canary_probes(args.source_dir, todo)
         canary_path = Path(args.log_dir) / f"canary-{a}-{b}-p{pass_num}.json"
@@ -268,6 +276,8 @@ def run_chunk(args, a, b, pass_num, canary_script):
                           "--system-file", args.prompt_file, "--base", f"http://127.0.0.1:{args.port}/v1",
                           "--model", args.model.removeprefix("agx/"),
                           "--max-paras", str(args.canary_max_paras)]
+            if args.agx_home:
+                canary_cmd += ["--agx-home", str(Path(args.agx_home).expanduser().resolve())]
             if ch_file is not None:
                 canary_cmd += ["--chapter", str(ch_file)]
             if idx == 0:
@@ -412,6 +422,8 @@ def self_check():
         acquire_run_lock(lk)
         assert int(lk.read_text(encoding="utf8")) == os.getpid()
         lk.unlink()
+        assert agx_env(None) is None
+        assert agx_env(td)["AGX_HOME"] == str(Path(td).resolve())
     print(json.dumps({"self_check": "pass"}))
 
 
@@ -431,6 +443,7 @@ def main():
     ap.add_argument("--temperature", type=float, default=0.2)
     ap.add_argument("--delay", default="2-4")
     ap.add_argument("--port", type=int, default=18080)
+    ap.add_argument("--agx-home", help="isolated AGX_HOME dir for multi-account parallel runs (default: ~/.config/agx)")
     ap.add_argument("--canary-max-paras", type=int, default=25, help="paragraphs sent to agx_canary.py (0 = full chapter)")
     ap.add_argument("--log-dir")
     ap.add_argument("--self-check", action="store_true")

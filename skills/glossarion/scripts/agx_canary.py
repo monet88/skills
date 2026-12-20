@@ -37,11 +37,14 @@ SYSTEM = ("Translate the English web novel text into natural Vietnamese. "
 ELICITATION_RX = re.compile(r"\s*<elicitationsgroup\b[^>]*>.*?</elicitationsgroup>\s*|\s*<elicitation\b[^>]*(?:/>|>.*?</elicitation>)\s*", re.I | re.S)
 
 
-def gateway_key():
-    env = open(os.path.expanduser(os.path.join("~", ".config", "agx", "gateway.env")), encoding="utf8").read()
+def gateway_key(agx_home=None):
+    base = agx_home or os.environ.get("AGX_HOME", "").strip()
+    env_path = (os.path.join(os.path.abspath(os.path.expanduser(base)), "gateway.env")
+                if base else os.path.expanduser(os.path.join("~", ".config", "agx", "gateway.env")))
+    env = open(env_path, encoding="utf8").read()
     m = re.search(r"=\s*['\"]?(AIza[\w-]+|AQ\.[\w.-]+)", env)
     if not m:
-        raise SystemExit("no API key found in ~/.config/agx/gateway.env (run `agx gateway init`)")
+        raise SystemExit(f"no API key found in {env_path} (run `agx gateway init`)")
     return m.group(1)
 
 
@@ -126,6 +129,10 @@ def self_check():
     assert judge(src, good, 120, 90) == (False, "slow")
     assert paragraphs(head_paragraphs(src, 12)) == 12
     assert head_paragraphs(src, 0) == src
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        open(os.path.join(td, "gateway.env"), "w", encoding="utf8").write("VERTEX_API_KEY=AIzaTestKey-123\n")
+        assert gateway_key(td) == "AIzaTestKey-123"
     print(json.dumps({"self_check": "pass"}))
 
 
@@ -140,6 +147,7 @@ def main():
     ap.add_argument("--max-paras", type=int, default=0, help="send only first N non-empty paragraphs (0 = full chapter)")
     ap.add_argument("--warmup", action="store_true", help="send a 1-line ping before timing to absorb gateway cold-start")
     ap.add_argument("--heal", action="store_true", help="on stub/slow: run `agx sync` and retry once (restart the gateway too: it caches session state)")
+    ap.add_argument("--agx-home", help="isolated AGX_HOME dir for gateway.env and `agx sync` (default: ~/.config/agx)")
     ap.add_argument("--self-check", action="store_true")
     args = ap.parse_args()
     if args.self_check:
@@ -148,7 +156,7 @@ def main():
     raw_text = open(args.chapter, encoding="utf8").read() if args.chapter else SAMPLE
     text = head_paragraphs(raw_text, args.max_paras)
     system = open(args.system_file, encoding="utf8").read() if args.system_file else SYSTEM
-    key = gateway_key()
+    key = gateway_key(args.agx_home)
     if args.warmup:
         try:
             probe(args.base, key, args.model, "Reply OK.", 60, system="Reply OK.")
@@ -156,8 +164,9 @@ def main():
             pass
     res = run_once(args, key, text, system)
     if not res["ok"] and args.heal and res["reason"] in ("web_stub", "slow"):
+        child_env = {**os.environ, "AGX_HOME": os.path.abspath(os.path.expanduser(args.agx_home))} if args.agx_home else None
         login = subprocess.run("agx sync", shell=True, capture_output=True, text=True,
-                               encoding="utf8", errors="replace")
+                               encoding="utf8", errors="replace", env=child_env)
         res = {**run_once(args, key, text, system), "healed": True, "first_reason": res["reason"],
                "login_rc": login.returncode}
     if not res["ok"]:
