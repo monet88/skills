@@ -41,6 +41,7 @@ glossarion --json glossary gender -i <glossary.csv> [--conflicts-only]
 
 - `glossarion --json glossary audit -i <glossary.csv> --fail-on-conflicts` — catch alias/romanization/truncation conflicts before translating.
 - `glossarion --json glossary gender -i <glossary.csv> [--conflicts-only]` — inspect tracked gender conflicts and `exclude` (`Exclude Gender Column`) decisions.
+- `glossarion --json glossary links -g <glossary.csv>` — list `same_character` links stored in the relations tracker sidecar.
 - `glossarion --json qa names -s <novel.epub> -t <translated_dir> --fail-on-issues` — fast check for missing glossary names, untranslated chapter headings, markdown leaks, and `<2KB` stub chapters (hyphen-vs-space Romaja variants are reported separately in `formatting_variant_findings`).
 - `glossarion --json qa fix -t <translated_dir> [-s <novel.epub>] [--auto-retranslate]` — deterministically fixes `Chapter N:` -> `Chương N:` headings, strips leaked `Split Marker` lines, and detects/retries merged-batch chapters.
 - `glossarion --json qa scan -s <novel.epub> -t <translated_dir> --mode quick` — skips LLM `ai_truncation` by default in `quick` mode and on `novel translate` (pass `--ai-truncation` to enable). Read results from `<translated_dir>/validation_results.json` (JSON list; avoid redirecting stderr via `*>`). See QA Scan Mode Selection below.
@@ -62,18 +63,22 @@ glossarion --json glossary gender -i <glossary.csv> [--conflicts-only]
 
 ## 4. Intended Write / Translation Paths
 
-Use `--dry-run` first on destructive or batch-mutating commands (`novel chunk`, `novel retranslate`, `glossary clean`, `glossary gender`, `glossary refine`, `qa clear`, `config set`, `config placeholders`, `drive sync`, `share delete`):
+Use `--dry-run` first on destructive or batch-mutating commands (`novel chunk`, `novel retranslate`, `novel update-epub`, `glossary clean`, `glossary gender`, `glossary refine`, `qa clear`, `qa ignore`, `qa unignore`, `config set`, `config placeholders`, `drive sync`, `share delete`):
 
 ```bash
 glossarion --json novel retranslate -i <novel.epub> -r "3,5" --all-selected --dry-run
+glossarion --json novel update-epub -s <old.epub> -n <new.epub> [--output-dir <dir>] --dry-run
 glossarion --json qa clear -t <translated_dir> -r "208,335" --dry-run
+glossarion --json qa ignore -t <translated_dir> -r "208,335" --dry-run
 glossarion --json glossary gender -i <glossary.csv> --raw-name "<name>" --decision exclude --dry-run
+glossarion --json glossary link -g <glossary.csv> --main "<raw_main>" --alias "<raw_alias>"
+glossarion --json glossary history track --on -g <glossary.csv>
 glossarion --json glossary refine -g <glossary.csv> --types "character,terms" --dry-run
 glossarion --json config set --no-surnames --dry-run
 glossarion --json config placeholders --name surname_tracking_instruction --conditions "entry_type:surnames" --dry-run
 ```
 
-For concurrent runs alongside the GUI or another CLI job, pass `--instance 2` to isolate `Payloads/` and API key pools. Under `--json`, stdout emits only JSON while progress logs go to stderr.
+For illustrated EPUBs where original artwork should stay untouched (no OCR/image translation), pass `--no-image-translation` on `novel translate` (sets both config and `ENABLE_IMAGE_TRANSLATION=0` for the run and restores the previous env afterwards). For concurrent runs alongside the GUI or another CLI job, pass `--instance 2` to isolate `Payloads/` and API key pools. Under `--json`, stdout emits only JSON while progress logs go to stderr.
 - **agx Gemini Web (`config-agx.json`, `-m agx/gemini-helium`):** `helium` / gateway `gemini-helium` is the Gemini Web fast slot (replaces Hydrogen; gateway log shows `gemini-helium -> Helium`). For multi-chunk runs, use `scripts/agx_run.py` (per-chunk `agx sync` + fresh gateway + append-mode `gateway-<A>-<B>-p<N>.log` + `agx_canary.py` + downgrade watchdog); details and measured LoM2 throughput live in [`references/playbooks.md`](references/playbooks.md) (Playbook H step 3b). When editing scripts here, test against `F:\CodeBase\skills\...` before syncing installed copies with `npx skills update`.
 - **Scattered gap recovery (`>= 3` chapters):** When intermediate chapters are already `completed` on disk, delete the bad stub files/progress entries and run one `-r "first-last"` pass instead of a comma list so EPUB/glossary setup runs once.
 
