@@ -9,7 +9,9 @@ Generate or revise **two ready-to-paste Glossarion prompts** by default: `system
 
 ## 1. Inspect source evidence
 
-1. **Pass 1 — Sample every act before drafting:** Read **Prologue / Ch. 0–3** (never skip a prologue; it often sets POV, true rank, or core world lore). For multi-chapter folders or EPUBs (>50 chapters), also sample **2–3 mid chapters** (~30%, ~60%), **source-seam chapters** whenever a book merges multiple translators/sites, and the **last 2–3 chapters** to catch late reveals, watermarks, and footnote conventions.
+1. **Pass 1 — Sample deeply across every act before drafting (never rely on 1–3 chapters):**
+   - **Opening arc:** Read **10–20 opening chapters** (including Prologue / Ch. 0 when present) to understand the protagonist's real arc, genre blend, tone, and core cast.
+   - **Mid, seam & ending arcs (>50 chapters):** Read **10–20 mid chapters** (e.g., two contiguous 5–10 chapter blocks around ~30% and ~60% of the book), **5–10 chapters across any source/translator/language seam** (e.g., EN → KR), and the **last 3–5 chapters** to catch late reveals, system/power evolutions, watermarks, and footnote conventions. *(For long sampling passes, fan out read-only subagents in parallel and distill key facts.)*
 2. **Pass 2 — Verify definitions & cross-book name shifts before writing `<NOVEL_PROFILE>`:**
    - **Grep in-text definitions:** For every institutional title, mythic/power-system term, rank, or protagonist birth-order you plan to put in `<NOVEL_PROFILE>`, grep its first-mention/explanation lines instead of relying on textbook meaning (e.g., an institution named *Valkyrie* may mean royal princesses rather than winged warriors).
    - **Proper-noun diff (>50 chapters):** For Latin-script sources, compare capitalized proper nouns between early and late halves (or across translator seams); for raw Korean/CJK sources without capitalization, compare recurring proper nouns, title suffixes (`-님`, `-경`, `선배`), and `외래어` transliterations. Inspect context for each high-similarity pair so true drifts are unified in both prompts while distinct near-homonyms (e.g., *Edric* vs. *Eldrick*) get an explicit do-not-merge guardrail.
