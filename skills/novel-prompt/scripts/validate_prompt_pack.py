@@ -205,7 +205,7 @@ def require_substrings(text: str, needles: list[str], name: str, purpose: str, e
 
 
 def extract_profile(text: str) -> str:
-    match = re.search(r"<NOVEL_PROFILE>\s*(.*?)\s*</NOVEL_PROFILE>", text, flags=re.S)
+    match = re.search(r"^\s*<NOVEL_PROFILE>\s*\n(.*?)\n\s*</NOVEL_PROFILE>", text, flags=re.S | re.M)
     return match.group(1) if match else ""
 
 
