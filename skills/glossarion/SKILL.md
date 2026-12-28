@@ -1,6 +1,6 @@
 ---
 name: glossarion
-description: Agent-native CLI for the Glossarion novel and manga translation suite. Use when translating light/web novels (EPUB, TXT), filling missing chapters, continuing from another group's Vietnamese translation, refining rough Vietnamese prose, extracting/cleaning/auditing glossaries, retranslating failed chapters, choosing QA scan modes, compiling EPUB/TXT outputs, or translating manga.
+description: Agent-native CLI for the Glossarion novel, manga, and video subtitle translation suite. Use when translating light/web novels (EPUB, TXT), filling missing chapters, continuing from another group's Vietnamese translation, refining rough Vietnamese prose, extracting/cleaning/auditing glossaries, retranslating failed chapters, choosing QA scan modes, compiling EPUB/TXT outputs, translating manga, or probing/transcribing/translating video/audio subtitles.
 ---
 
 # glossarion
@@ -114,6 +114,27 @@ glossarion --json novel retranslate -i "D:\novtales-node\<slug>\<slug>.epub" -g 
 glossarion --json qa names -s "D:\novtales-node\<slug>\<slug>.epub" -t "D:\Novel-Translate\<slug>" --fail-on-issues && glossarion --json epub build -i "D:\Novel-Translate\<slug>"
 ```
 
-## 7. Upstream Maintenance (Only When Updating `F:\CodeBase\Glossarion`)
+## 7. Video & Audio Subtitles (`glossarion video`, v9.15.35+)
+
+Probe tracks and existing progress before translating:
+
+```bash
+glossarion --json video probe -i <video.mkv>
+glossarion --json video status -i <video.mkv> [-o <output_dir>]
+```
+
+Run headless subtitle translation or speech transcription (always preview with `--dry-run` first):
+
+```bash
+# Existing embedded track (use --sub-file <sub.srt> for external subtitle; --track <idx> required for --source ocr)
+glossarion --json video translate -i <video.mkv> -c <config.json> --source existing --track 2 -t Vietnamese --output-mode mux --dry-run
+
+# Speech transcription (local KoboldCpp Whisper GPU/CPU or API transcription key)
+glossarion --json video translate -i <video.mkv> -c <config.json> --source transcribe --backend local --source-lang auto -t Vietnamese --output-mode mux [--container same|mkv] [--format same|srt|ass|vtt] [--style-mode keep|custom] [--font-file <font.ttf>] [-g <glossary.csv>] [-m <model>] [-o <output_dir>] [--parallel-chapters <N>] [--delay <sec>] [--temperature <T>] [--instance <N>]
+```
+
+Constraints: `--sub-file` and `--track` are mutually exclusive and cannot be combined with `--source transcribe`; `--source ocr` requires `--track <stream_index>`. Use `--output-mode files` to write standalone subtitle files without muxing. `video status -o <dir>` checks `<dir>/video_job.json` and falls back to `<dir>/<stem>/video_job.json`.
+
+## 8. Upstream Maintenance (Only When Updating `F:\CodeBase\Glossarion`)
 
 If `git -C "F:\CodeBase\Glossarion" fetch origin --tags && git -C "F:\CodeBase\Glossarion" status -sb` shows new upstream commits, pull with `--ff-only`, audit the 5 seams in `F:\CodeBase\Glossarion\cli\AGENTS.md`, and run `python -m pytest -p no:xonsh F:\CodeBase\Glossarion\cli\tests\test_glossarion_cli.py -q`.
