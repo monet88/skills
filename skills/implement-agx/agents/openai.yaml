@@ -1,0 +1,5 @@
+interface:
+  display_name: "Implement Spec (AGX)"
+  short_description: "Implement /to-spec and /to-tickets via agx (@gw Code Mode)."
+policy:
+  allow_implicit_invocation: false

@@ -1,10 +1,11 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, execSync, spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runSkillsCli } from './helpers/run-skills-cli.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -137,18 +138,13 @@ describe('novel-trans Skill & Zero-Token Helper', () => {
   });
 
   test('Packaging: npx skills discovers novel-trans and installs into isolated workspace', () => {
-    const listOut = execSync(`npx skills add "${REPO_ROOT}" -l`, {
-      encoding: 'utf8',
-      timeout: 30000,
-    });
+    const listOut = runSkillsCli(['add', REPO_ROOT, '-l']);
     assert.match(listOut, /novel-trans/);
 
     const agentDir = path.join(tmpRoot, 'agent-install');
     fs.mkdirSync(agentDir, { recursive: true });
-    execSync(`npx skills add "${REPO_ROOT}" --skill novel-trans --agent antigravity --copy -y`, {
+    runSkillsCli(['add', REPO_ROOT, '--skill', 'novel-trans', '--agent', 'antigravity', '--copy', '-y'], {
       cwd: agentDir,
-      encoding: 'utf8',
-      timeout: 30000,
     });
 
     const installed = path.join(agentDir, '.agents', 'skills', 'novel-trans');

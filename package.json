@@ -5,7 +5,12 @@
   "type": "module",
   "scripts": {
     "check": "node scripts/check-skills.mjs",
+    "check:drift": "node scripts/sync-global.mjs --check",
+    "sync:global": "node scripts/sync-global.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:novel-trans": "node --test tests/novel-trans.test.mjs"
+  },
+  "devDependencies": {
+    "skills": "^1.13.1"
   }
 }

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkSelectorSnapshotAgainstSelectors } from './selector-snapshot-check.mjs';
+import { DEFAULT_GLOBAL_DIR, checkGlobalDrift } from './sync-global.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -146,9 +147,23 @@ try {
   errors.push(`scripts/selector-snapshot.json: snapshot check crashed: ${err instanceof Error ? err.message : String(err)}`);
 }
 
+// Global ~/.agents/skills drift check (skips gracefully in CI / when ~/.agents/skills is absent).
+let globalDriftSummary = 'global skipped';
+if (process.env.SKIP_GLOBAL_DRIFT !== '1') {
+  const driftResult = checkGlobalDrift(REPO_ROOT, DEFAULT_GLOBAL_DIR);
+  if (!driftResult.skipped) {
+    if (driftResult.driftErrors.length > 0) {
+      errors.push(...driftResult.driftErrors);
+      errors.push('Global skill drift detected: run `npm run sync:global` (repo -> global) or `npm run sync:global -- --from-global` (global -> repo)');
+    } else {
+      globalDriftSummary = `global synced (${driftResult.checkedSkills} skills)`;
+    }
+  }
+}
+
 if (errors.length > 0) {
   for (const e of errors) console.error(`ERROR: ${e}`);
   process.exit(1);
 }
 
-console.log(`check-skills PASS: ${checkedSkills} skills, ${checkedGlossaries} glossaries, ${mjsFiles.length} mjs, ${checkedPy}/${pyFiles.length} py (${checkedPySelf} self-check), ${checkedSnapshotEntryCount} snapshot entries (snapshot ${snapshotDate})`);
+console.log(`check-skills PASS: ${checkedSkills} skills, ${checkedGlossaries} glossaries, ${mjsFiles.length} mjs, ${checkedPy}/${pyFiles.length} py (${checkedPySelf} self-check), ${checkedSnapshotEntryCount} snapshot entries (snapshot ${snapshotDate}), ${globalDriftSummary}`);

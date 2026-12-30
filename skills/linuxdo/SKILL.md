@@ -39,6 +39,7 @@ Read-only access to `linux.do` (Discourse) splitting work between **OpenCLI** (`
 - **Exa fallback (when Chrome/OpenCLI is offline):** `web_fetch_exa` on `.md` (`maxCharacters: 4500`–`6000`), `.rss` (exact `/t/topic/<id>` URLs + OP bodies), or `<base_url>/l/top.json?period=weekly|monthly` (`maxCharacters: 120000`, parse `"topics":[` via Python `json.JSONDecoder.raw_decode`).
 
 ### 2. Search topics
+- Default to Exa `web_search_exa` for all public keyword/topic searches; invoke `opencli` only for live feeds, Discourse filters, or Trust-Level-gated threads.
 - **Semantic / natural-language (public):** `web_search_exa` (`numResults: 8`–`10`) with `site:linux.do <query>` or `site:linux.do "<TagOrCategoryName>" <query>`. Include common L站 Chinese terms (`开源推广`, `反重力` for Antigravity, `CPA` for CLIProxyAPI, `反代`, `中转`, `破甲`/`破限` for jailbreak/unlock).
 - **Live / filtered / Trust-Level search:** `opencli linux-do search "<query> in:title order:latest" --limit 15` (always prefer `in:title` or Discourse filters like `tags:`, `#develop`, `@user` so results aren't diluted by comment matches).
 
@@ -51,5 +52,5 @@ Read-only access to `linux.do` (Discourse) splitting work between **OpenCLI** (`
 
 - Return exact topic URLs, titles, authors, dates, and concrete takeaways grounded in the fetched posts.
 - Keep OpenCLI read-only by default (never post/reply/like unless explicitly requested), and use `OPENCLI_CLOSE_OWNED_TAB=1` or `--site-session ephemeral` to avoid persistent background tabs.
-- **OpenCLI rate-limit guardrails (logged-in Chrome):** run `opencli linux-do` calls **serially** (never fan out parallel OpenCLI calls; batch public reads with `web_fetch_exa` instead), stay under a conservative local cap of **<=15–20 req/min (<=80 req / 5 min)** since Cloudflare edge thresholds vary by IP/session, and on **HTTP `429` or a Cloudflare challenge, stop immediately without retrying**, fall back to Exa MCP for public threads, and resume OpenCLI only after a cooldown once the server/browser session clears the challenge.
+- **OpenCLI rate-limit guardrails (logged-in Chrome):** run `opencli linux-do` calls **serially** (never fan out parallel OpenCLI calls; batch public reads with `web_fetch_exa` instead), stay under a conservative local cap of **<=15–20 req/min (<=80 req / 5 min)** since Cloudflare edge thresholds vary by IP/session, and on **HTTP `403 / LOGIN_WALL`, HTTP `429`, or a Cloudflare challenge, stop immediately without retrying**, fall back to Exa MCP for public threads, and resume OpenCLI only after a cooldown once the server/browser session clears the challenge.
 - If `opencli` reports `extensionConnected: false` or an auth error, run `opencli doctor` or fall back to Exa MCP for public threads and clearly note if a thread is Trust-Level-gated.

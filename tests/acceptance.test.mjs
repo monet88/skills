@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { runSkillsCli } from './helpers/run-skills-cli.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -108,10 +109,7 @@ describe('Ask Impeccable Acceptance Suite', () => {
   });
 
   test('CLI discovers ask-impeccable from local repository', () => {
-    const output = execSync(`npx skills add "${REPO_ROOT}" -l`, {
-      encoding: 'utf8',
-      timeout: 30000,
-    });
+    const output = runSkillsCli(['add', REPO_ROOT, '-l']);
 
     assert.match(output, /ask-impeccable/, 'CLI should list ask-impeccable');
     assert.match(output, /Coordinator for Impeccable UI workflows/i, 'CLI should show the Impeccable coordinator description');
@@ -135,10 +133,8 @@ describe('Ask Impeccable Acceptance Suite', () => {
     const agentTempDir = path.join(tempTestDir, 'antigravity-env');
     fs.mkdirSync(agentTempDir, { recursive: true });
 
-    execSync(`npx skills add "${REPO_ROOT}" --agent antigravity --copy -y`, {
+    runSkillsCli(['add', REPO_ROOT, '--agent', 'antigravity', '--copy', '-y'], {
       cwd: agentTempDir,
-      encoding: 'utf8',
-      timeout: 30000,
     });
 
     const skillDir = path.join(agentTempDir, '.agents', 'skills', 'ask-impeccable');
@@ -172,9 +168,8 @@ describe('Ask Impeccable Acceptance Suite', () => {
     const agentTempDir = path.join(tempTestDir, 'claude-code-env');
     fs.mkdirSync(agentTempDir, { recursive: true });
 
-    execSync(`npx skills add "${REPO_ROOT}" --agent claude-code --copy -y`, {
+    runSkillsCli(['add', REPO_ROOT, '--agent', 'claude-code', '--copy', '-y'], {
       cwd: agentTempDir,
-      encoding: 'utf8',
       timeout: 60000,
     });
 
@@ -204,9 +199,8 @@ describe('Ask Impeccable Acceptance Suite', () => {
     const agentTempDir = path.join(tempTestDir, 'codex-env');
     fs.mkdirSync(agentTempDir, { recursive: true });
 
-    execSync(`npx skills add "${REPO_ROOT}" --agent codex --copy -y`, {
+    runSkillsCli(['add', REPO_ROOT, '--agent', 'codex', '--copy', '-y'], {
       cwd: agentTempDir,
-      encoding: 'utf8',
       timeout: 60000,
     });
 
@@ -236,9 +230,8 @@ describe('Ask Impeccable Acceptance Suite', () => {
     const multiAgentDir = path.join(tempTestDir, 'multi-agent-env');
     fs.mkdirSync(multiAgentDir, { recursive: true });
 
-    execSync(`npx skills add "${REPO_ROOT}" --agent antigravity claude-code codex --copy -y`, {
+    runSkillsCli(['add', REPO_ROOT, '--agent', 'antigravity', 'claude-code', 'codex', '--copy', '-y'], {
       cwd: multiAgentDir,
-      encoding: 'utf8',
       timeout: 60000,
     });
 
